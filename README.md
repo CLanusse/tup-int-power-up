@@ -253,6 +253,13 @@ POST /api/workouts
 | 404    | Recurso inexistente o personal de otro usuario                                          |
 | 409    | Conflicto: email registrado, nombre o número de semana duplicado, recurso con historial |
 
+Documentación del contrato y del modelo de datos:
+
+- [Colección de Postman](docs/PowerUp.postman_collection.json) con los 54 requests, bodies de ejemplo y
+  encadenamiento de token e ids. En esta entrega no se puede ejecutar contra el prototipo (el Service
+  Worker solo responde a la aplicación web); se usará con el backend de la entrega 2.
+- [Diagrama entidad-relación](docs/der.md).
+
 ## Despliegue
 
 Frontend estático en Vercel: `Root Directory: frontend`, `Framework Preset: Vite`,
