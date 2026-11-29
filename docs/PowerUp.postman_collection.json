@@ -1,0 +1,1463 @@
+{
+  "info": {
+    "_postman_id": "200d0a9f-0ab0-5799-b12f-8908f1bce94a",
+    "name": "PowerUp API",
+    "description": "Contrato de la API REST de PowerUp (Trabajo Final Integrador, TUP, Grupo 8).\n\n**Entrega 1.** La API está simulada en el navegador con MSW (Mock Service Worker): sus respuestas solo las recibe la aplicación web, así que esta colección todavía no se puede ejecutar. Documenta el contrato que implementa el prototipo (rutas, cuerpos y códigos de estado), verificado con tests automatizados en `frontend/src/mocks/mockApi.test.js`. Se ejecutará contra el backend real (Node.js, Express y PostgreSQL) en la entrega 2, cambiando la variable `baseUrl`.\n\n**Uso**\n1. Ajustar `baseUrl` (por defecto `http://localhost:3001/api`).\n2. Ejecutar *Auth → Login (demo)* o *Login (admin)*: el token se guarda en la variable `token` y se envía como `Authorization: Bearer <token>` en el resto de los requests.\n3. El *Login (admin)* va último en *Auth*, así el resto de la colección se ejecuta como admin y se puede correr completa con el Runner. Las bajas están en la carpeta *Eliminación*, al final.\n4. Los requests de creación guardan el id del recurso creado en su variable (`exerciseId`, `workoutTemplateId`, etc.), así se pueden encadenar.\n\n**Cuentas de prueba:** `demo@powerup.com` / `Demo1234!` y `admin@powerup.com` / `Admin1234!`.\n\n**Errores:** `{ error, details: [{ field, message }] }`. 400 datos inválidos · 401 sin token o token vencido · 403 sin permiso · 404 inexistente o personal de otro usuario · 409 conflicto.\n\n**Recursos globales:** un admin los crea enviando `\"global\": true` en el POST de grupos musculares, ejercicios, rutinas y planes.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Health",
+      "description": "Estado de la API.",
+      "item": [
+        {
+          "name": "Estado de la API",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Responde 200 si la API está disponible.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "description": "Registro, login y cuenta del usuario. El login y el registro guardan el token en la variable `token`.",
+      "item": [
+        {
+          "name": "Registrar usuario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "register"]
+            },
+            "description": "Crea una cuenta con rol `usuario` (el rol nunca se toma del body). Responde 201 con `{ message, user, token }` y guarda su id en `userId`. 409 si el email ya existe.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Ana Pérez\",\n  \"email\": \"ana@ejemplo.com\",\n  \"password\": \"Ana12345!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"userId\", pm.response.json().user.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login (demo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Inicia sesión con la cuenta demo. Responde `{ message, user, token }`. 401 si las credenciales son incorrectas.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"demo@powerup.com\",\n  \"password\": \"Demo1234!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"token\", pm.response.json().token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver perfil",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/perfil",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "perfil"]
+            },
+            "description": "Datos del usuario autenticado: `{ user }`."
+          }
+        },
+        {
+          "name": "Editar perfil",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/perfil",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "perfil"]
+            },
+            "description": "Actualiza nombre y/o email. 409 si el email pertenece a otra cuenta.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Usuario Demo\",\n  \"email\": \"demo@powerup.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cambiar contraseña",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/password",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "password"]
+            },
+            "description": "400 si la contraseña actual es incorrecta o si la nueva es igual a la actual.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"passwordActual\": \"Demo1234!\",\n  \"passwordNueva\": \"Demo5678!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login (admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Inicia sesión con la cuenta administradora. Necesario para los endpoints de usuarios y para crear recursos globales.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@powerup.com\",\n  \"password\": \"Admin1234!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"token\", pm.response.json().token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Usuarios (admin)",
+      "description": "Exclusivo del rol admin: el resto de los usuarios recibe 403.",
+      "item": [
+        {
+          "name": "Listar usuarios",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["users"]
+            },
+            "description": "Cuentas registradas con su rol y la cantidad de entrenamientos de cada una: `{ users }`."
+          }
+        },
+        {
+          "name": "Cambiar rol",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{userId}}/rol",
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "{{userId}}", "rol"]
+            },
+            "description": "Asigna `usuario` o `admin`. 400 si un admin intenta quitarse su propio rol o si no quedaría ningún administrador.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rol\": \"admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Grupos musculares",
+      "description": "Catálogo global y grupos personales. Un admin crea el recurso en el catálogo global agregando \"global\": true.",
+      "item": [
+        {
+          "name": "Listar grupos musculares",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/muscle-groups",
+              "host": ["{{baseUrl}}"],
+              "path": ["muscle-groups"]
+            },
+            "description": "Globales y propios del usuario: `{ muscleGroups }`."
+          }
+        },
+        {
+          "name": "Crear grupo muscular",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/muscle-groups",
+              "host": ["{{baseUrl}}"],
+              "path": ["muscle-groups"]
+            },
+            "description": "201 con `{ message, muscleGroup }`. 409 si ya existe un grupo con ese nombre.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Antebrazos\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"muscleGroupId\", pm.response.json().muscleGroup.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver grupo muscular",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/muscle-groups/{{muscleGroupId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["muscle-groups", "{{muscleGroupId}}"]
+            },
+            "description": "`{ muscleGroup }`. 404 si no existe o es personal de otro usuario."
+          }
+        },
+        {
+          "name": "Editar grupo muscular",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/muscle-groups/{{muscleGroupId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["muscle-groups", "{{muscleGroupId}}"]
+            },
+            "description": "403 si es global y el usuario no es admin.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Antebrazo y agarre\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ejercicios",
+      "description": "Catálogo global y ejercicios personales. Un admin crea el recurso en el catálogo global agregando \"global\": true.",
+      "item": [
+        {
+          "name": "Listar ejercicios",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/exercises",
+              "host": ["{{baseUrl}}"],
+              "path": ["exercises"],
+              "query": [
+                {
+                  "key": "muscleGroupId",
+                  "value": "{{muscleGroupId}}",
+                  "disabled": true,
+                  "description": "Filtra por grupo muscular"
+                }
+              ]
+            },
+            "description": "Globales y propios, con sus grupos musculares: `{ exercises }`."
+          }
+        },
+        {
+          "name": "Crear ejercicio",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/exercises",
+              "host": ["{{baseUrl}}"],
+              "path": ["exercises"]
+            },
+            "description": "201 con `{ message, exercise }`. `dificultad`: principiante, intermedio o avanzado. Un ejercicio global solo usa grupos globales.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Press inclinado con mancuernas\",\n  \"descripcion\": \"Empuje en banco inclinado a 30 grados.\",\n  \"dificultad\": \"intermedio\",\n  \"imagen\": null,\n  \"muscleGroupIds\": [\n    1,\n    4\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"exerciseId\", pm.response.json().exercise.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver ejercicio",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/exercises/{{exerciseId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["exercises", "{{exerciseId}}"]
+            },
+            "description": "`{ exercise }` con sus grupos musculares."
+          }
+        },
+        {
+          "name": "Editar ejercicio",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/exercises/{{exerciseId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["exercises", "{{exerciseId}}"]
+            },
+            "description": "Actualiza solo los campos enviados.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dificultad\": \"avanzado\",\n  \"muscleGroupIds\": [\n    1,\n    4,\n    6\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rutinas",
+      "description": "Plantillas de entrenamiento reutilizables. Un admin crea el recurso en el catálogo global agregando \"global\": true.",
+      "item": [
+        {
+          "name": "Listar rutinas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/workout-templates",
+              "host": ["{{baseUrl}}"],
+              "path": ["workout-templates"]
+            },
+            "description": "Globales y propias: `{ workoutTemplates }`."
+          }
+        },
+        {
+          "name": "Crear rutina",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workout-templates",
+              "host": ["{{baseUrl}}"],
+              "path": ["workout-templates"]
+            },
+            "description": "201 con `{ message, workoutTemplate }`. `ejercicios` (opcional, hasta 50) define las líneas en orden.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Empuje\",\n  \"descripcion\": \"Pecho, hombros y tríceps.\",\n  \"tipo\": \"Hipertrofia\",\n  \"grupoMuscularEtiqueta\": \"Tren superior\",\n  \"dificultad\": \"intermedio\",\n  \"tiempoEstimado\": 50,\n  \"ejercicios\": [\n    {\n      \"exerciseId\": 1,\n      \"repeticiones\": 8,\n      \"peso\": 60,\n      \"rirObjetivo\": 2,\n      \"rpeObjetivo\": 8\n    },\n    {\n      \"exerciseId\": 7,\n      \"repeticiones\": 10,\n      \"peso\": 30,\n      \"rirObjetivo\": 2,\n      \"rpeObjetivo\": 8\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"workoutTemplateId\", pm.response.json().workoutTemplate.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver rutina",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/workout-templates/{{workoutTemplateId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["workout-templates", "{{workoutTemplateId}}"]
+            },
+            "description": "`{ workoutTemplate }` con sus ejercicios ordenados."
+          }
+        },
+        {
+          "name": "Editar rutina",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workout-templates/{{workoutTemplateId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["workout-templates", "{{workoutTemplateId}}"]
+            },
+            "description": "Actualiza los campos enviados; si se envía `ejercicios`, reemplaza todas las líneas.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Empuje A\",\n  \"tiempoEstimado\": 55\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ejercicios de rutina",
+      "description": "Líneas de una rutina: ejercicio, orden y objetivos.",
+      "item": [
+        {
+          "name": "Listar ejercicios de una rutina",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/workout-template-exercises?workoutTemplateId={{workoutTemplateId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["workout-template-exercises"],
+              "query": [
+                {
+                  "key": "workoutTemplateId",
+                  "value": "{{workoutTemplateId}}",
+                  "disabled": false,
+                  "description": "Rutina (obligatorio)"
+                }
+              ]
+            },
+            "description": "`{ workoutTemplateExercises }` en orden."
+          }
+        },
+        {
+          "name": "Agregar ejercicio a la rutina",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workout-template-exercises",
+              "host": ["{{baseUrl}}"],
+              "path": ["workout-template-exercises"]
+            },
+            "description": "201 con `{ message, workoutTemplateExercise }`. 409 si el orden ya está ocupado en la rutina.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"workoutTemplateId\": {{workoutTemplateId}},\n  \"exerciseId\": 9,\n  \"orden\": 3,\n  \"repeticiones\": 12,\n  \"peso\": 15,\n  \"rirObjetivo\": 2,\n  \"rpeObjetivo\": 8\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"workoutTemplateExerciseId\", pm.response.json().workoutTemplateExercise.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver ejercicio de rutina",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/workout-template-exercises/{{workoutTemplateExerciseId}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "workout-template-exercises",
+                "{{workoutTemplateExerciseId}}"
+              ]
+            },
+            "description": "`{ workoutTemplateExercise }`."
+          }
+        },
+        {
+          "name": "Editar ejercicio de rutina",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workout-template-exercises/{{workoutTemplateExerciseId}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "workout-template-exercises",
+                "{{workoutTemplateExerciseId}}"
+              ]
+            },
+            "description": "Actualiza los campos enviados.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"repeticiones\": 10,\n  \"peso\": 17.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Planes",
+      "description": "Programas de entrenamiento de varias semanas. Un admin crea el recurso en el catálogo global agregando \"global\": true.",
+      "item": [
+        {
+          "name": "Listar planes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/training-programs",
+              "host": ["{{baseUrl}}"],
+              "path": ["training-programs"]
+            },
+            "description": "Globales y propios: `{ trainingPrograms }`."
+          }
+        },
+        {
+          "name": "Crear plan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/training-programs",
+              "host": ["{{baseUrl}}"],
+              "path": ["training-programs"]
+            },
+            "description": "201 con `{ message, trainingProgram }`. `estado`: activo, pausado o finalizado. La fecha de fin no puede ser anterior a la de inicio.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Fuerza 3 semanas\",\n  \"descripcion\": \"Bloque de fuerza con descarga final.\",\n  \"objetivo\": \"Mejorar 1RM en básicos\",\n  \"fechaInicio\": \"2026-12-07\",\n  \"fechaFin\": \"2026-12-27\",\n  \"estado\": \"activo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"trainingProgramId\", pm.response.json().trainingProgram.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver plan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/training-programs/{{trainingProgramId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["training-programs", "{{trainingProgramId}}"]
+            },
+            "description": "`{ trainingProgram }` con semanas y sesiones."
+          }
+        },
+        {
+          "name": "Editar plan",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/training-programs/{{trainingProgramId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["training-programs", "{{trainingProgramId}}"]
+            },
+            "description": "Actualiza los campos enviados.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"pausado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Semanas",
+      "description": "Semanas de un plan.",
+      "item": [
+        {
+          "name": "Listar semanas de un plan",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/program-weeks?trainingProgramId={{trainingProgramId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["program-weeks"],
+              "query": [
+                {
+                  "key": "trainingProgramId",
+                  "value": "{{trainingProgramId}}",
+                  "disabled": false,
+                  "description": "Plan (obligatorio)"
+                }
+              ]
+            },
+            "description": "`{ programWeeks }` ordenadas por número."
+          }
+        },
+        {
+          "name": "Crear semana",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/program-weeks",
+              "host": ["{{baseUrl}}"],
+              "path": ["program-weeks"]
+            },
+            "description": "201 con `{ message, programWeek }`. 409 si el número de semana ya existe en el plan.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"trainingProgramId\": {{trainingProgramId}},\n  \"numeroSemana\": 1,\n  \"nombre\": \"Semana 1\",\n  \"objetivo\": \"Adaptación\",\n  \"esDescarga\": false,\n  \"notas\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"programWeekId\", pm.response.json().programWeek.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver semana",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/program-weeks/{{programWeekId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["program-weeks", "{{programWeekId}}"]
+            },
+            "description": "`{ programWeek }` con sus sesiones."
+          }
+        },
+        {
+          "name": "Editar semana",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/program-weeks/{{programWeekId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["program-weeks", "{{programWeekId}}"]
+            },
+            "description": "Actualiza los campos enviados.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"objetivo\": \"Adaptación y técnica\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sesiones",
+      "description": "Sesiones programadas de una semana, cada una asociada a una rutina.",
+      "item": [
+        {
+          "name": "Listar sesiones de una semana",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/scheduled-workouts?programWeekId={{programWeekId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduled-workouts"],
+              "query": [
+                {
+                  "key": "programWeekId",
+                  "value": "{{programWeekId}}",
+                  "disabled": false,
+                  "description": "Semana (obligatorio)"
+                }
+              ]
+            },
+            "description": "`{ scheduledWorkouts }` en orden."
+          }
+        },
+        {
+          "name": "Crear sesión",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/scheduled-workouts",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduled-workouts"]
+            },
+            "description": "201 con `{ message, scheduledWorkout }`. Se programa por `diaSemana` (1 = lunes a 7 = domingo) o por `fechaProgramada`. 409 si el orden ya está ocupado en la semana.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"programWeekId\": {{programWeekId}},\n  \"workoutTemplateId\": {{workoutTemplateId}},\n  \"nombre\": \"Día 1 - Empuje\",\n  \"diaSemana\": 1,\n  \"orden\": 1,\n  \"notas\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"scheduledWorkoutId\", pm.response.json().scheduledWorkout.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver sesión",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/scheduled-workouts/{{scheduledWorkoutId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduled-workouts", "{{scheduledWorkoutId}}"]
+            },
+            "description": "`{ scheduledWorkout }`."
+          }
+        },
+        {
+          "name": "Editar sesión",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/scheduled-workouts/{{scheduledWorkoutId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduled-workouts", "{{scheduledWorkoutId}}"]
+            },
+            "description": "Actualiza los campos enviados.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"diaSemana\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Entrenamientos",
+      "description": "Registro de actividad. Siempre privados: cada usuario ve solo los suyos.",
+      "item": [
+        {
+          "name": "Listar entrenamientos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/workouts?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["workouts"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": false,
+                  "description": "Página (desde 1)"
+                },
+                {
+                  "key": "limit",
+                  "value": "10",
+                  "disabled": false,
+                  "description": "Tamaño de página (1 a 100)"
+                },
+                {
+                  "key": "from",
+                  "value": "2026-11-01T00:00:00.000Z",
+                  "disabled": true,
+                  "description": "Inicio del período (ISO 8601)"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30T23:59:59.999Z",
+                  "disabled": true,
+                  "description": "Fin del período (ISO 8601)"
+                }
+              ]
+            },
+            "description": "Historial paginado, del más reciente al más antiguo: `{ workouts, pagination }`."
+          }
+        },
+        {
+          "name": "Registrar entrenamiento",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workouts",
+              "host": ["{{baseUrl}}"],
+              "path": ["workouts"]
+            },
+            "description": "201 con `{ workout }`. Al menos una serie; `rir` y `rpe` son opcionales. La fecha no puede ser futura. Con `scheduledWorkoutId` cuenta para el cumplimiento del plan y la rutina se toma de la sesión; con `workoutTemplateId` se basa en una rutina; sin ninguno es un entrenamiento libre.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Empuje\",\n  \"timestamp\": \"2026-11-27T21:30:00.000Z\",\n  \"workoutTemplateId\": {{workoutTemplateId}},\n  \"scheduledWorkoutId\": null,\n  \"series\": [\n    {\n      \"exerciseId\": 1,\n      \"repeticiones\": 8,\n      \"peso\": 60,\n      \"rir\": 2,\n      \"rpe\": 8\n    },\n    {\n      \"exerciseId\": 1,\n      \"repeticiones\": 7,\n      \"peso\": 60,\n      \"rir\": 1,\n      \"rpe\": 8.5\n    },\n    {\n      \"exerciseId\": 7,\n      \"repeticiones\": 10,\n      \"peso\": 30,\n      \"rir\": null,\n      \"rpe\": null\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"workoutId\", pm.response.json().workout.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver entrenamiento",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/workouts/{{workoutId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["workouts", "{{workoutId}}"]
+            },
+            "description": "`{ workout }` con series, rutina y sesión del plan."
+          }
+        },
+        {
+          "name": "Editar entrenamiento",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workouts/{{workoutId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["workouts", "{{workoutId}}"]
+            },
+            "description": "Actualiza los campos enviados; si se envía `series`, reemplaza todas las series.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Empuje (pesado)\",\n  \"series\": [\n    {\n      \"exerciseId\": 1,\n      \"repeticiones\": 6,\n      \"peso\": 65,\n      \"rir\": 1,\n      \"rpe\": 9\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Métricas",
+      "description": "Indicadores calculados sobre los entrenamientos del usuario. Volumen = repeticiones × peso; 1RM estimado con Epley.",
+      "item": [
+        {
+          "name": "Resumen",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/metrics/summary",
+              "host": ["{{baseUrl}}"],
+              "path": ["metrics", "summary"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-11-01T00:00:00.000Z",
+                  "disabled": true,
+                  "description": "Inicio del período (ISO 8601)"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30T23:59:59.999Z",
+                  "disabled": true,
+                  "description": "Fin del período (ISO 8601)"
+                }
+              ]
+            },
+            "description": "Volumen, entrenamientos, series y RPE promedio del período: `{ summary }`."
+          }
+        },
+        {
+          "name": "Actividad por día",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/metrics/activity-heatmap?tz=America/Argentina/Buenos_Aires",
+              "host": ["{{baseUrl}}"],
+              "path": ["metrics", "activity-heatmap"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-11-01T00:00:00.000Z",
+                  "disabled": true,
+                  "description": "Inicio del período (ISO 8601)"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30T23:59:59.999Z",
+                  "disabled": true,
+                  "description": "Fin del período (ISO 8601)"
+                },
+                {
+                  "key": "tz",
+                  "value": "America/Argentina/Buenos_Aires",
+                  "disabled": false,
+                  "description": "Zona horaria IANA"
+                }
+              ]
+            },
+            "description": "Actividad diaria agrupada según la zona horaria indicada: `{ timeZone, activity }`."
+          }
+        },
+        {
+          "name": "Progreso de un ejercicio",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/metrics/exercise-progress?exerciseId={{exerciseId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["metrics", "exercise-progress"],
+              "query": [
+                {
+                  "key": "exerciseId",
+                  "value": "{{exerciseId}}",
+                  "disabled": false,
+                  "description": "Ejercicio (obligatorio)"
+                },
+                {
+                  "key": "from",
+                  "value": "2026-11-01T00:00:00.000Z",
+                  "disabled": true,
+                  "description": "Inicio del período (ISO 8601)"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30T23:59:59.999Z",
+                  "disabled": true,
+                  "description": "Fin del período (ISO 8601)"
+                }
+              ]
+            },
+            "description": "Evolución del peso máximo y del 1RM estimado del ejercicio."
+          }
+        },
+        {
+          "name": "Volumen por grupo muscular",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/metrics/muscle-group-volume",
+              "host": ["{{baseUrl}}"],
+              "path": ["metrics", "muscle-group-volume"],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-11-01T00:00:00.000Z",
+                  "disabled": true,
+                  "description": "Inicio del período (ISO 8601)"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30T23:59:59.999Z",
+                  "disabled": true,
+                  "description": "Fin del período (ISO 8601)"
+                }
+              ]
+            },
+            "description": "`{ muscleGroups }`."
+          }
+        },
+        {
+          "name": "Cumplimiento de planes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/metrics/program-adherence",
+              "host": ["{{baseUrl}}"],
+              "path": ["metrics", "program-adherence"],
+              "query": [
+                {
+                  "key": "trainingProgramId",
+                  "value": "{{trainingProgramId}}",
+                  "disabled": true,
+                  "description": "Limita a un plan"
+                }
+              ]
+            },
+            "description": "Sesiones programadas contra realizadas, por plan y por semana: `{ programs }`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Eliminación",
+      "description": "Bajas de los recursos creados por la colección, en orden inverso a sus dependencias.",
+      "item": [
+        {
+          "name": "Eliminar entrenamiento",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/workouts/{{workoutId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["workouts", "{{workoutId}}"]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Eliminar sesión",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/scheduled-workouts/{{scheduledWorkoutId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["scheduled-workouts", "{{scheduledWorkoutId}}"]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Eliminar semana",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/program-weeks/{{programWeekId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["program-weeks", "{{programWeekId}}"]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Eliminar plan",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/training-programs/{{trainingProgramId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["training-programs", "{{trainingProgramId}}"]
+            },
+            "description": "Elimina en cascada sus semanas y sesiones; los entrenamientos realizados se conservan."
+          }
+        },
+        {
+          "name": "Quitar ejercicio de la rutina",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/workout-template-exercises/{{workoutTemplateExerciseId}}",
+              "host": ["{{baseUrl}}"],
+              "path": [
+                "workout-template-exercises",
+                "{{workoutTemplateExerciseId}}"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Eliminar rutina",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/workout-templates/{{workoutTemplateId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["workout-templates", "{{workoutTemplateId}}"]
+            },
+            "description": "409 si la rutina está programada en sesiones de un plan. Los entrenamientos realizados con ella se conservan."
+          }
+        },
+        {
+          "name": "Eliminar ejercicio",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/exercises/{{exerciseId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["exercises", "{{exerciseId}}"]
+            },
+            "description": "409 si el ejercicio tiene series registradas o se usa en una rutina."
+          }
+        },
+        {
+          "name": "Eliminar grupo muscular",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/muscle-groups/{{muscleGroupId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["muscle-groups", "{{muscleGroupId}}"]
+            },
+            "description": "Elimina un grupo propio (o global, si es admin). Los ejercicios asociados se conservan."
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3001/api",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userId",
+      "value": "2",
+      "type": "string"
+    },
+    {
+      "key": "muscleGroupId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "exerciseId",
+      "value": "3",
+      "type": "string"
+    },
+    {
+      "key": "workoutTemplateId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "workoutTemplateExerciseId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "trainingProgramId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "programWeekId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "scheduledWorkoutId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "workoutId",
+      "value": "1",
+      "type": "string"
+    }
+  ]
+}
