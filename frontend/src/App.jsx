@@ -41,7 +41,7 @@ export function AppRoutes() {
         />
         <Route path="*" element={<NoEncontrado />} />
       </Route>
-            <Route element={<ProtectedRoute requiredRole="admin" />}>
+      <Route element={<ProtectedRoute requiredRole="admin" />}>
         <Route path="/admin/usuarios" element={<AdminUsuarios />} />
       </Route>
     </Routes>
