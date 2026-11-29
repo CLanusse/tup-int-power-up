@@ -7,8 +7,10 @@ import {
   History,
   LayoutDashboard,
   Library,
+  ShieldCheck,
   UserRound,
 } from "lucide-react";
+import { useAuth } from "../../context/useAuth";
 import "./Sidebar.css";
 
 const LINKS = [
@@ -23,6 +25,8 @@ const LINKS = [
 ];
 
 function Sidebar() {
+  const { isAdmin } = useAuth();
+
   return (
     <nav className="sidebar" aria-label="Navegación principal">
       {LINKS.map(({ to, label, icon: Icon, end }) => (
@@ -30,6 +34,12 @@ function Sidebar() {
           <Icon size={18} /> {label}
         </NavLink>
       ))}
+
+      {isAdmin && (
+        <NavLink to="/admin/usuarios" title="Usuarios">
+          <ShieldCheck size={18} /> Usuarios
+        </NavLink>
+      )}
     </nav>
   );
 }
