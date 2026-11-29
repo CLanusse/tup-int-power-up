@@ -1,7 +1,7 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import { usuario } from "../handlers";
+import { admin, usuario } from "../handlers";
 import { renderizarApp } from "../renderizarApp";
 import { server } from "../server";
 
@@ -76,5 +76,60 @@ describe("acceso", () => {
     renderizarApp("/cuenta");
 
     expect(await screen.findByText("Tu entrenamiento, medido de verdad.")).toBeInTheDocument();
+  });
+});
+
+describe("roles", () => {
+  it("un usuario no ve la administración y la ruta lo redirige", async () => {
+    renderizarApp("/admin/usuarios");
+
+    expect(await screen.findByRole("heading", { name: /Hola, Ana/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Usuarios/ })).not.toBeInTheDocument();
+  });
+
+  it("refresca el rol al abrir la app: si ahora es admin ve la administración", async () => {
+    server.use(
+      http.get("*/api/auth/perfil", () =>
+        HttpResponse.json({ user: { ...usuario, rol: "admin" } }),
+      ),
+    );
+    renderizarApp("/");
+
+    expect(await screen.findByRole("link", { name: /Usuarios/ })).toBeInTheDocument();
+    expect(screen.getByText("Admin")).toBeInTheDocument();
+  });
+
+  it("el admin cambia el rol de otra cuenta", async () => {
+    const cuentas = [
+      { ...admin, workoutCount: 0 },
+      { ...usuario, workoutCount: 12 },
+    ];
+    let cambio;
+    server.use(
+      http.get("*/api/auth/perfil", () => HttpResponse.json({ user: admin })),
+      http.get("*/api/users", () => HttpResponse.json({ users: cuentas })),
+      http.patch("*/api/users/:id/rol", async ({ params, request }) => {
+        cambio = { id: Number(params.id), ...(await request.json()) };
+        return HttpResponse.json({ user: { ...usuario, rol: "admin" } });
+      }),
+    );
+    window.confirm = () => true;
+    const { user } = renderizarApp("/admin/usuarios", { user: admin });
+
+    const fila = (await screen.findByRole("cell", { name: "Ana Pérez" })).closest("tr");
+    expect(within(fila).getByText("12")).toBeInTheDocument();
+    // No puede modificarse a sí mismo.
+    const filaAdmin = screen.getByText("(vos)").closest("tr");
+    expect(within(filaAdmin).queryByRole("button")).not.toBeInTheDocument();
+
+    await user.click(within(fila).getByRole("button", { name: "Hacer admin a Ana Pérez" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Ana Pérez ahora es administrador.",
+    );
+    expect(cambio).toEqual({ id: 2, rol: "admin" });
+    await waitFor(() =>
+      expect(within(fila).getByRole("button", { name: /Quitar admin/ })).toBeInTheDocument(),
+    );
   });
 });
