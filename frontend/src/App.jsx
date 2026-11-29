@@ -4,8 +4,9 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import LoadingState from "./components/Feedback/LoadingState";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Acceso from "./pages/Acceso";
-import Cuenta from "./pages/Cuenta";
 import Actividad from "./pages/Actividad";
+import AdminUsuarios from "./pages/AdminUsuarios";
+import Cuenta from "./pages/Cuenta";
 import Dashboard from "./pages/Dashboard";
 import DetalleEntrenamiento from "./pages/DetalleEntrenamiento";
 import Ejercicios from "./pages/Ejercicios";
@@ -39,6 +40,9 @@ export function AppRoutes() {
           }
         />
         <Route path="*" element={<NoEncontrado />} />
+      </Route>
+      <Route element={<ProtectedRoute requiredRole="admin" />}>
+        <Route path="/admin/usuarios" element={<AdminUsuarios />} />
       </Route>
     </Routes>
   );
