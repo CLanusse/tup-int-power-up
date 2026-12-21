@@ -77,6 +77,15 @@ export async function findWorkoutsPageByUser(userId: number, filters: WorkoutLis
   return { total: count, workouts };
 }
 
+/** Ids de sesiones programadas que el usuario ya realizó, con su último registro. */
+export async function findCompletedScheduledWorkouts(userId: number) {
+  return Workout.findAll({
+    where: { userId, scheduledWorkoutId: { [Op.ne]: null } },
+    attributes: ['id', 'scheduledWorkoutId', 'timestamp'],
+    order: [['timestamp', 'ASC']]
+  });
+}
+
 export function findWorkoutByIdForUser(id: number, userId: number): Promise<Workout | null> {
   return Workout.findOne({
     where: { id, userId },
