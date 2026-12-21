@@ -1,0 +1,68 @@
+import { body } from 'express-validator';
+
+// gmail_remove_dots: false evita que "nombre.apellido@gmail.com" se guarde sin puntos.
+const normalizeEmailOptions = { gmail_remove_dots: false };
+
+const emailRule = (optional = false) => {
+  const chain = body('email');
+  const base = optional ? chain.optional() : chain;
+
+  return base
+    .isString()
+    .withMessage('El email debe ser texto')
+    .trim()
+    .notEmpty()
+    .withMessage('El email es obligatorio')
+    .isEmail()
+    .withMessage('El email debe tener un formato valido')
+    .normalizeEmail(normalizeEmailOptions);
+};
+
+const nombreRule = (optional = false) => {
+  const chain = body('nombre');
+  const base = optional ? chain.optional() : chain;
+
+  return base
+    .isString()
+    .withMessage('El nombre debe ser texto')
+    .trim()
+    .notEmpty()
+    .withMessage('El nombre es obligatorio')
+    .isLength({ min: 2, max: 100 })
+    .withMessage('El nombre debe tener entre 2 y 100 caracteres');
+};
+
+const newPasswordRule = (field: string) => body(field)
+  .isString()
+  .withMessage('La password debe ser texto')
+  .isLength({ min: 6, max: 100 })
+  .withMessage('La password debe tener entre 6 y 100 caracteres');
+
+export const registerValidator = [
+  nombreRule(),
+  emailRule(),
+  newPasswordRule('password')
+];
+
+export const loginValidator = [
+  emailRule(),
+  body('password')
+    .isString()
+    .withMessage('La password debe ser texto')
+    .notEmpty()
+    .withMessage('La password es obligatoria')
+];
+
+export const updateProfileValidator = [
+  nombreRule(true),
+  emailRule(true)
+];
+
+export const changePasswordValidator = [
+  body('passwordActual')
+    .isString()
+    .withMessage('La password actual debe ser texto')
+    .notEmpty()
+    .withMessage('La password actual es obligatoria'),
+  newPasswordRule('passwordNueva')
+];
