@@ -1,5 +1,9 @@
 import { Router } from 'express';
 import authRoutes from './auth.routes';
+import exerciseRoutes from './exercise.routes';
+import muscleGroupRoutes from './muscleGroup.routes';
+import workoutTemplateRoutes from './workoutTemplate.routes';
+import workoutTemplateExerciseRoutes from './workoutTemplateExercise.routes';
 
 const router = Router();
 
@@ -13,5 +17,9 @@ router.get('/health', (_req, res) => {
 });
 
 router.use('/auth', authRoutes);
+router.use('/exercises', exerciseRoutes);
+router.use('/muscle-groups', muscleGroupRoutes);
+router.use('/workout-templates', workoutTemplateRoutes);
+router.use('/workout-template-exercises', workoutTemplateExerciseRoutes);
 
 export default router;
