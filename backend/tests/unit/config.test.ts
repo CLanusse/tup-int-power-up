@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getCorsOrigins, getJwtSecret } from '../../src/config/env';
+import { assertDateOrder, parseOptionalDate } from '../../src/utils/dates';
 
 describe('JWT_SECRET', () => {
   it('usa la clave configurada', () => {
@@ -38,5 +39,27 @@ describe('CORS_ORIGIN', () => {
     expect((previews as RegExp).test('https://tup-int-power-up-git-dev-clanusse.vercel.app')).toBe(true);
     expect((previews as RegExp).test('https://otro-sitio.vercel.app')).toBe(false);
     expect((previews as RegExp).test('https://tup-int-power-up-x.vercel.app.evil.com')).toBe(false);
+  });
+});
+
+describe('fechas opcionales', () => {
+  it('distingue no modificar, borrar y asignar', () => {
+    expect(parseOptionalDate(undefined, 'fecha')).toBeUndefined();
+    expect(parseOptionalDate(null, 'fecha')).toBeNull();
+    expect(parseOptionalDate('', 'fecha')).toBeNull();
+    expect(parseOptionalDate('2026-11-16', 'fecha')).toEqual(new Date('2026-11-16'));
+  });
+
+  it('rechaza fechas inválidas', () => {
+    expect(() => parseOptionalDate('no-es-fecha', 'fechaInicio')).toThrowError('fechaInicio debe ser una fecha valida');
+  });
+
+  it('valida que el inicio no sea posterior al fin', () => {
+    const inicio = new Date('2026-11-20');
+    const fin = new Date('2026-11-10');
+
+    expect(() => assertDateOrder(inicio, fin, 'orden invalido')).toThrowError('orden invalido');
+    expect(() => assertDateOrder(fin, inicio, 'orden invalido')).not.toThrow();
+    expect(() => assertDateOrder(inicio, null, 'orden invalido')).not.toThrow();
   });
 });
