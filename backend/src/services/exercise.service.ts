@@ -2,6 +2,7 @@ import { sequelize } from '../models';
 import { ExerciseRequestBody } from '../types/exercise.types';
 import { AuthUser } from '../types/auth.types';
 import { AppError } from '../utils/AppError';
+import { ListQuery } from '../utils/listQuery';
 import { assertCanModify, isGlobalResource, resolveOwnerId } from '../utils/permissions';
 import {
   countExerciseUsage,
@@ -57,8 +58,8 @@ async function getVisibleExercise(id: number, user: AuthUser) {
   return exercise;
 }
 
-/** Listado de ejercicios visibles, con filtro opcional por grupo muscular. */
-export async function listExercises(user: AuthUser, filters: ExerciseFilters = {}) {
+/** Listado con búsqueda (?q=) y filtros por dificultad y grupo muscular. */
+export async function listExercises(user: AuthUser, filters: ExerciseFilters = {}, query: ListQuery = {}) {
   if (filters.muscleGroupId !== undefined) {
     const muscleGroup = await findMuscleGroupById(filters.muscleGroupId, user.id);
 
@@ -67,8 +68,8 @@ export async function listExercises(user: AuthUser, filters: ExerciseFilters = {
     }
   }
 
-  const exercises = await findExercises(user.id, filters);
-  return { exercises };
+  const { rows: exercises, pagination } = await findExercises(user.id, filters, query);
+  return pagination ? { exercises, pagination } : { exercises };
 }
 
 export async function getExerciseById(id: number, user: AuthUser) {

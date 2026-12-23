@@ -1,5 +1,7 @@
 import { Op, Sequelize, WhereOptions } from 'sequelize';
 import { MuscleGroup } from '../models';
+import { ListQuery, SortSpec, findList, resolveOrder } from '../utils/listQuery';
+import { buildSearchWhere } from '../utils/search';
 
 export interface MuscleGroupCreateData {
   nombre: string;
@@ -10,8 +12,27 @@ function visibleWhere(userId: number): WhereOptions {
   return { [Op.or]: [{ userId: null }, { userId }] };
 }
 
-export function findMuscleGroups(userId: number) {
-  return MuscleGroup.findAll({ where: visibleWhere(userId) });
+export const MUSCLE_GROUP_SORT: SortSpec = {
+  fields: {
+    nombre: (direction) => [['nombre', direction]],
+    createdAt: (direction) => [['createdAt', direction]]
+  },
+  defaultSort: 'nombre',
+  defaultOrder: 'asc'
+};
+
+/** Grupos visibles, con búsqueda por nombre (?q=), orden y paginación opcional. */
+export function findMuscleGroups(userId: number, query: ListQuery & { q?: string } = {}) {
+  const search = buildSearchWhere(['MuscleGroup.nombre'], query.q);
+
+  return findList(
+    MuscleGroup,
+    {
+      where: search ? { [Op.and]: [visibleWhere(userId), search] } : visibleWhere(userId),
+      order: resolveOrder(query, MUSCLE_GROUP_SORT)
+    },
+    query
+  );
 }
 
 export function findMuscleGroupById(id: number, userId: number) {

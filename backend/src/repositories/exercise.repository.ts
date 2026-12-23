@@ -1,8 +1,12 @@
 import { Op, Transaction, WhereOptions, literal } from 'sequelize';
+import { ListQuery, SortSpec, findList, resolveOrder } from '../utils/listQuery';
 import { Exercise, MuscleGroup, WorkoutSet, WorkoutTemplateExercise } from '../models';
 import { ExerciseDifficulty } from '../models/Exercise';
+import { buildSearchWhere } from '../utils/search';
 
 export interface ExerciseFilters {
+  q?: string;
+  dificultad?: ExerciseDifficulty;
   muscleGroupId?: number;
 }
 
@@ -25,11 +29,30 @@ const muscleGroupsInclude = {
 };
 
 /**
- * El filtro por grupo usa una subconsulta para conservar todos los grupos del ejercicio.
+ * Ejercicios visibles con búsqueda (nombre o descripción) y filtros. Todo se resuelve
+ * en la base: el filtro por grupo usa una subconsulta para que cada ejercicio siga
+ * trayendo todos sus grupos musculares.
  */
-export function findExercises(userId: number, filters: ExerciseFilters = {}) {
-  const conditions: WhereOptions[] = [visibleWhere(userId)];
+const DIFFICULTY_ORDER = literal(
+  `CASE "Exercise"."dificultad" WHEN 'principiante' THEN 1 WHEN 'intermedio' THEN 2 WHEN 'avanzado' THEN 3 ELSE 4 END`
+);
 
+export const EXERCISE_SORT: SortSpec = {
+  fields: {
+    nombre: (direction) => [['nombre', direction]],
+    dificultad: (direction) => [[DIFFICULTY_ORDER, direction], ['nombre', 'ASC']],
+    createdAt: (direction) => [['createdAt', direction]]
+  },
+  defaultSort: 'nombre',
+  defaultOrder: 'asc'
+};
+
+export function findExercises(userId: number, filters: ExerciseFilters = {}, query: ListQuery = {}) {
+  const conditions: WhereOptions[] = [visibleWhere(userId)];
+  const search = buildSearchWhere(['Exercise.nombre', 'Exercise.descripcion'], filters.q);
+
+  if (search) conditions.push(search);
+  if (filters.dificultad) conditions.push({ dificultad: filters.dificultad });
   if (filters.muscleGroupId) {
     conditions.push({
       id: {
@@ -40,10 +63,11 @@ export function findExercises(userId: number, filters: ExerciseFilters = {}) {
     });
   }
 
-  return Exercise.findAll({
-    where: { [Op.and]: conditions },
-    include: [muscleGroupsInclude]
-  });
+  return findList(
+    Exercise,
+    { where: { [Op.and]: conditions }, include: [muscleGroupsInclude], order: resolveOrder(query, EXERCISE_SORT) },
+    query
+  );
 }
 
 export function findExerciseById(id: number, userId: number, transaction?: Transaction) {

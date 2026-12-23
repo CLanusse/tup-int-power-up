@@ -1,9 +1,11 @@
-import { body } from 'express-validator';
+import { body, query } from 'express-validator';
 import {
   optionalGlobalBody,
   optionalPositiveIntQuery,
   optionalTextBody,
-  requiredTextBody
+  requiredTextBody,
+  listQueryValidators,
+  searchQueryValidator
 } from './common.validators';
 
 const exerciseCommonRules = [
@@ -48,5 +50,11 @@ export const updateExerciseValidator = [
 ];
 
 export const listExercisesValidator = [
-  optionalPositiveIntQuery('muscleGroupId')
+  searchQueryValidator,
+  ...listQueryValidators(['nombre', 'dificultad', 'createdAt']),
+  optionalPositiveIntQuery('muscleGroupId'),
+  query('dificultad')
+    .optional()
+    .isIn(['principiante', 'intermedio', 'avanzado'])
+    .withMessage('dificultad debe ser principiante, intermedio o avanzado')
 ];

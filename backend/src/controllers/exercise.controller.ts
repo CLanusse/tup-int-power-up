@@ -7,13 +7,17 @@ import {
   updateExercise
 } from '../services/exercise.service';
 import { getAuthenticatedUser } from '../utils/getAuthenticatedUserId';
+import { ExerciseFilters } from '../repositories/exercise.repository';
+import { ListQuery } from '../utils/listQuery';
 
 export async function index(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const { muscleGroupId } = req.query;
+    const { q, dificultad, muscleGroupId } = req.query;
     const result = await listExercises(getAuthenticatedUser(req), {
+      q: typeof q === 'string' ? q : undefined,
+      dificultad: dificultad as ExerciseFilters['dificultad'],
       muscleGroupId: muscleGroupId === undefined ? undefined : Number(muscleGroupId)
-    });
+    }, req.query as ListQuery);
     res.json(result);
   } catch (error) {
     next(error);
