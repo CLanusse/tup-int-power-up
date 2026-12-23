@@ -73,3 +73,28 @@ export const paginationQuery = [
     .withMessage('limit debe ser un entero entre 1 y 100')
     .toInt()
 ];
+
+/** Texto de búsqueda de un listado (?q=). Vacío equivale a no filtrar. */
+export const searchQueryValidator = query('q')
+  .optional()
+  .isString()
+  .withMessage('q debe ser texto')
+  .trim()
+  .isLength({ max: 100 })
+  .withMessage('q admite hasta 100 caracteres');
+
+/**
+ * Paginación y orden de un listado: page, limit (1 a 100), sort (uno de los campos
+ * permitidos para ese recurso) y order (asc | desc).
+ */
+export const listQueryValidators = (sortFields: string[]) => [
+  ...paginationQuery,
+  query('sort')
+    .optional()
+    .isIn(sortFields)
+    .withMessage(`sort debe ser uno de: ${sortFields.join(', ')}`),
+  query('order')
+    .optional()
+    .isIn(['asc', 'desc'])
+    .withMessage('order debe ser asc o desc')
+];
