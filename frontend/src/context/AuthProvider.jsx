@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { TOKEN_KEY, USER_KEY } from "../services/api";
-import { login as loginRequest, register as registerRequest } from "../services/authService";
+import {
+  login as loginRequest,
+  register as registerRequest,
+  verifyEmail as verifyEmailRequest,
+} from "../services/authService";
 import { getProfile } from "../services/profileService";
 import { isAdmin } from "../utils/permissions";
 import { AuthContext } from "./authContext";
@@ -36,12 +40,20 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = useCallback(
-    async (email, password) => saveSession(await loginRequest(email, password)),
+    async (email, password, recaptchaToken) =>
+      saveSession(await loginRequest(email, password, recaptchaToken)),
     [saveSession],
   );
 
+  // El registro no inicia sesión: la cuenta queda pendiente hasta confirmar el código.
   const register = useCallback(
-    async (nombre, email, password) => saveSession(await registerRequest(nombre, email, password)),
+    (nombre, email, password, recaptchaToken) =>
+      registerRequest(nombre, email, password, recaptchaToken),
+    [],
+  );
+
+  const verifyEmail = useCallback(
+    async (email, codigo) => saveSession(await verifyEmailRequest(email, codigo)),
     [saveSession],
   );
 
@@ -77,10 +89,11 @@ export function AuthProvider({ children }) {
       isAdmin: isAdmin(user),
       login,
       register,
+      verifyEmail,
       logout,
       updateSession: saveSession,
     }),
-    [user, token, login, register, logout, saveSession],
+    [user, token, login, register, verifyEmail, logout, saveSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
