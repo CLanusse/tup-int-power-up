@@ -43,6 +43,60 @@ textarea {
   font-size: 19px;
   line-height: 1.6;
 }
+.prototype-notice {
+  max-width: 540px;
+  margin-top: 28px;
+  padding: 18px 20px;
+  border: 1px solid rgba(239, 35, 60, 0.45);
+  border-radius: 12px;
+  background: rgba(239, 35, 60, 0.07);
+  color: #ddd;
+  font-size: 14px;
+}
+.prototype-notice strong {
+  color: #ef233c;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 13px;
+}
+.auth-brand .prototype-notice p {
+  margin: 8px 0 12px;
+  color: #bbb;
+  font-size: 14px;
+}
+.prototype-notice dl {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+.prototype-notice dl div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.prototype-notice dt {
+  min-width: 110px;
+  color: #999;
+}
+.prototype-notice dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.prototype-notice code {
+  color: #fff;
+}
+.prototype-reset {
+  padding: 8px 14px;
+  border: 1px solid #555;
+  border-radius: 8px;
+  background: transparent;
+  color: #ddd;
+  cursor: pointer;
+}
+.prototype-reset:hover {
+  border-color: #ef233c;
+  color: #fff;
+}
 .auth-panel .modal {
   width: 100%;
 }
@@ -78,56 +132,4 @@ a {
 main {
   flex: 1;
   padding: 40px;
-}
-
-.auth-link {
-  align-self: center;
-  color: #bbb;
-  font-size: 14px;
-}
-.auth-link:hover {
-  color: white;
-  text-decoration: underline;
-}
-.auth-info {
-  color: #9be7b4;
-  font-size: 14px;
-}
-.auth-intro {
-  color: #bbb;
-  line-height: 1.5;
-  text-align: center;
-}
-.auth-actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.auth-actions button.link-button {
-  background: none;
-  border: none;
-  color: #bbb;
-  cursor: pointer;
-  font-size: 14px;
-}
-.auth-actions button.link-button:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-.recaptcha {
-  display: flex;
-  justify-content: center;
-  min-height: 78px;
-}
-.code-input {
-  letter-spacing: 10px;
-  text-align: center;
-  font-size: 22px !important;
-}
-.auth-link-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }

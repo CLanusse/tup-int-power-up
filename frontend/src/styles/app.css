@@ -997,10 +997,3 @@ a.completed-label {
     overflow-x: auto;
   }
 }
-
-.row-actions {
-  display: flex;
-  gap: 6px;
-  justify-content: flex-end;
-  align-items: center;
-}

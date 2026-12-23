@@ -4,7 +4,7 @@ import { useState } from "react";
 import LoginForm from "../LoginForm/LoginForm";
 import RegisterForm from "../RegisterForm/RegisterForm";
 
-function AuthModal({ open, onClose, embedded = false, onAuthenticated, onNeedsVerification }) {
+function AuthModal({ open, onClose, embedded = false, onAuthenticated }) {
   const [isLogin, setIsLogin] = useState(true);
 
   if (!open) return null;
@@ -31,12 +31,9 @@ function AuthModal({ open, onClose, embedded = false, onAuthenticated, onNeedsVe
         </div>
 
         {isLogin ? (
-          <LoginForm
-            onLoginSuccess={onAuthenticated || onClose}
-            onNeedsVerification={(email) => onNeedsVerification?.(email, "login")}
-          />
+          <LoginForm onLoginSuccess={onAuthenticated || onClose} />
         ) : (
-          <RegisterForm onRegisterSuccess={(email) => onNeedsVerification?.(email, "registro")} />
+          <RegisterForm onRegisterSuccess={onAuthenticated || onClose} />
         )}
       </div>
     </div>
