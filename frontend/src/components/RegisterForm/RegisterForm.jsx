@@ -1,16 +1,9 @@
 import { useState } from "react";
 import { useAuth } from "../../context/useAuth";
-import { RECAPTCHA_MISSING, useRecaptcha } from "../../hooks/useRecaptcha";
-import Recaptcha from "../Recaptcha/Recaptcha";
 import "./registerform.css";
 
-/**
- * Registro: crea la cuenta sin verificar. La API envía un código de 6 dígitos por correo
- * y onRegisterSuccess(email) lleva a la pantalla donde se ingresa.
- */
 function RegisterForm({ onRegisterSuccess }) {
   const { register } = useAuth();
-  const captcha = useRecaptcha();
   const [nombre, setNombre] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -26,22 +19,16 @@ function RegisterForm({ onRegisterSuccess }) {
       return;
     }
 
-    if (captcha.missing) {
-      setError(RECAPTCHA_MISSING);
-      return;
-    }
-
     setError("");
     setSubmitting(true);
 
     try {
-      const result = await register(nombre, email, password, captcha.token || undefined);
+      await register(nombre, email, password);
       if (onRegisterSuccess) {
-        onRegisterSuccess(result?.email || email.trim().toLowerCase());
+        onRegisterSuccess();
       }
     } catch (error) {
       setError(error.message);
-      captcha.reset();
     } finally {
       setSubmitting(false);
     }
@@ -76,8 +63,6 @@ function RegisterForm({ onRegisterSuccess }) {
         value={confirmPassword}
         onChange={(e) => setConfirmPassword(e.target.value)}
       />
-
-      <Recaptcha key={captcha.widgetKey} onChange={captcha.onChange} />
 
       {error && (
         <p className="form-error" role="alert">

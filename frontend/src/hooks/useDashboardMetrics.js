@@ -5,12 +5,11 @@ import { getWeekRange } from "../utils/dateUtils";
 
 /**
  * Plan a destacar: el primero activo con sesiones pendientes;
- * si no hay, el primero activo con sesiones. Los planes pausados o finalizados no
- * están "en curso".
+ * si no hay, el primero activo con sesiones.
  */
 export function pickFeaturedProgram(programs) {
   const active = programs.filter(
-    (program) => (program.estado ?? "activo") === "activo" && program.totalProgramadas > 0,
+    (program) => program.estado !== "finalizado" && program.totalProgramadas > 0,
   );
   return active.find((program) => program.proximaSesion) || active[0] || null;
 }

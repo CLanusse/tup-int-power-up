@@ -1,64 +1,80 @@
-import { Pencil, Plus, ShieldCheck, ShieldOff, Trash2, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ShieldCheck, ShieldOff } from "lucide-react";
 import ErrorNotice from "../components/Feedback/ErrorNotice";
 import LoadingState from "../components/Feedback/LoadingState";
 import SuccessNotice from "../components/Feedback/SuccessNotice";
 import Layout from "../components/Layout/Layout";
 import PageHeader from "../components/PageHeader/PageHeader";
-import UserForm from "../components/Users/UserForm";
 import { useAuth } from "../context/useAuth";
-import { useAdminUsers } from "../hooks/useAdminUsers";
+import { getUsers, updateUserRole } from "../services/userService";
 import "../styles/app.css";
-
-const ROLES = { usuario: "Usuario", admin: "Admin" };
-
-const formatDate = (value) => new Date(value).toLocaleDateString("es-AR");
 
 function AdminUsuarios() {
   const { user: currentUser } = useAuth();
-  const admin = useAdminUsers();
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    getUsers()
+      .then((data) => {
+        if (active) setUsers(data);
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function changeRole(target, rol) {
+    const action =
+      rol === "admin"
+        ? "otorgar permisos de administrador a"
+        : "quitar los permisos de administrador a";
+    if (!window.confirm(`¿Querés ${action} ${target.nombre}?`)) return;
+
+    try {
+      const updated = await updateUserRole(target.id, rol);
+      setUsers((current) =>
+        current.map((item) => (item.id === target.id ? { ...item, rol: updated.rol } : item)),
+      );
+      setError("");
+      setSuccess(`${target.nombre} ahora es ${rol === "admin" ? "administrador" : "usuario"}.`);
+    } catch (requestError) {
+      setSuccess("");
+      setError(requestError.message);
+    }
+  }
 
   return (
     <Layout>
       <PageHeader
         eyebrow="Administración"
         title="Usuarios"
-        description="Gestioná las cuentas y sus roles. Los entrenamientos de cada usuario son privados."
-        action={
-          <button
-            className="primary-button"
-            onClick={admin.formOpen ? admin.closeForm : admin.openCreate}
-          >
-            {admin.formOpen ? <X size={18} /> : <Plus size={18} />}
-            {admin.formOpen ? "Cancelar" : "Nuevo usuario"}
-          </button>
-        }
+        description="Gestioná los roles de las cuentas. Los entrenamientos de cada usuario son privados."
       />
-      <ErrorNotice message={admin.error} />
-      <SuccessNotice message={admin.success} />
+      <ErrorNotice message={error} />
+      <SuccessNotice message={success} />
 
-      {admin.formOpen && (
-        <UserForm
-          form={admin.form}
-          editing={admin.editing}
-          saving={admin.saving}
-          onChange={admin.setForm}
-          onSubmit={admin.submitUser}
-          onCancel={admin.closeForm}
-        />
-      )}
-
-      {admin.loading ? (
+      {loading ? (
         <LoadingState message="Cargando usuarios..." />
       ) : (
         <section className="content-section">
-          <p className="muted result-count">{admin.users.length} cuentas</p>
           <table className="data-table">
             <thead>
               <tr>
                 <th scope="col">Nombre</th>
                 <th scope="col">Correo</th>
                 <th scope="col">Rol</th>
-                <th scope="col">Verificada</th>
                 <th scope="col">Entrenamientos</th>
                 <th scope="col">Alta</th>
                 <th scope="col">
@@ -67,7 +83,7 @@ function AdminUsuarios() {
               </tr>
             </thead>
             <tbody>
-              {admin.users.map((item) => {
+              {users.map((item) => {
                 const isSelf = item.id === currentUser?.id;
                 const isAdminRow = item.rol === "admin";
 
@@ -79,59 +95,36 @@ function AdminUsuarios() {
                     <td>{item.email}</td>
                     <td>
                       <span className={`ownership-badge ${isAdminRow ? "is-global" : ""}`}>
-                        {ROLES[item.rol]}
+                        {isAdminRow ? "Admin" : "Usuario"}
                       </span>
                     </td>
-                    <td>{item.verificado ? "Sí" : "No"}</td>
                     <td>{item.workoutCount}</td>
-                    <td>{formatDate(item.createdAt)}</td>
-                    <td className="row-actions">
-                      {!isSelf && (
-                        <>
-                          {isAdminRow ? (
-                            <button
-                              className="ghost-button compact-button"
-                              onClick={() => admin.changeRole(item, "usuario")}
-                              aria-label={`Quitar admin a ${item.nombre}`}
-                            >
-                              <ShieldOff size={15} /> Quitar admin
-                            </button>
-                          ) : (
-                            <button
-                              className="secondary-button compact-button"
-                              onClick={() => admin.changeRole(item, "admin")}
-                              aria-label={`Hacer admin a ${item.nombre}`}
-                            >
-                              <ShieldCheck size={15} /> Hacer admin
-                            </button>
-                          )}
+                    <td>{new Date(item.createdAt).toLocaleDateString("es-AR")}</td>
+                    <td>
+                      {!isSelf &&
+                        (isAdminRow ? (
                           <button
-                            className="icon-button"
-                            onClick={() => admin.openEdit(item)}
-                            aria-label={`Editar ${item.nombre}`}
+                            className="ghost-button compact-button"
+                            onClick={() => changeRole(item, "usuario")}
+                            aria-label={`Quitar admin a ${item.nombre}`}
                           >
-                            <Pencil size={15} />
+                            <ShieldOff size={15} /> Quitar admin
                           </button>
+                        ) : (
                           <button
-                            className="icon-button"
-                            onClick={() => admin.removeUser(item)}
-                            aria-label={`Eliminar ${item.nombre}`}
+                            className="secondary-button compact-button"
+                            onClick={() => changeRole(item, "admin")}
+                            aria-label={`Hacer admin a ${item.nombre}`}
                           >
-                            <Trash2 size={15} />
+                            <ShieldCheck size={15} /> Hacer admin
                           </button>
-                        </>
-                      )}
+                        ))}
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-          {admin.users.length === 0 && (
-            <div className="empty-state">
-              <p>No hay cuentas.</p>
-            </div>
-          )}
         </section>
       )}
     </Layout>
