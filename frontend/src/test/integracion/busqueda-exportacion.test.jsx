@@ -1,7 +1,15 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
-import { admin, programa, usuario } from "../handlers";
+import {
+  admin,
+  crearEntrenamiento,
+  ejercicios,
+  pagina,
+  programa,
+  rutinas,
+  usuario,
+} from "../handlers";
 import { renderizarApp } from "../renderizarApp";
 import { server } from "../server";
 
@@ -215,5 +223,186 @@ describe("Usuarios: alta, edición y baja", () => {
     await user.click(screen.getByRole("button", { name: "Eliminar Agustín Benítez" }));
     await waitFor(() => expect(eliminada).toBe(3));
     expect(screen.queryByRole("cell", { name: "Agustín Benítez" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Ejercicios: búsqueda y filtros en el backend", () => {
+  it("escribir rápido dispara una sola consulta con q", async () => {
+    const requests = registrar("*/api/exercises", (params) =>
+      HttpResponse.json({
+        exercises: params.get("q")
+          ? ejercicios.filter((item) => item.nombre.includes("Sentadilla"))
+          : ejercicios,
+      }),
+    );
+    const { user } = renderizarApp("/ejercicios");
+
+    expect(await screen.findByText("3 ejercicios")).toBeInTheDocument();
+    await user.type(screen.getByPlaceholderText("Buscar ejercicio"), "sentad");
+
+    expect(await screen.findByText("1 ejercicios")).toBeInTheDocument();
+    expect(requests.filter((params) => params.q)).toEqual([
+      { q: "sentad", sort: "nombre", order: "asc", page: "1", limit: "10" },
+    ]);
+  });
+
+  it("la dificultad y el grupo viajan como parámetros", async () => {
+    const requests = registrar("*/api/exercises", () =>
+      HttpResponse.json({ exercises: ejercicios }),
+    );
+    const { user } = renderizarApp("/ejercicios");
+
+    await screen.findByText("3 ejercicios");
+    await user.selectOptions(screen.getByLabelText("Filtrar dificultad"), "avanzado");
+    await user.selectOptions(screen.getByLabelText("Filtrar grupo muscular"), "2");
+
+    await waitFor(() =>
+      expect(requests.at(-1)).toMatchObject({
+        dificultad: "avanzado",
+        muscleGroupId: "2",
+        page: "1",
+      }),
+    );
+  });
+
+  it("exporta los resultados filtrados a CSV", async () => {
+    const blobs = interceptarDescarga();
+    const requests = registrar("*/api/exercises", (params) =>
+      HttpResponse.json({ exercises: params.get("q") ? [ejercicios[1]] : ejercicios }),
+    );
+    const { user } = renderizarApp("/ejercicios");
+
+    await screen.findByText("3 ejercicios");
+    await user.type(screen.getByPlaceholderText("Buscar ejercicio"), "sentadilla");
+    await screen.findByText("1 ejercicios");
+    await user.click(screen.getByRole("button", { name: "Exportar" }));
+    await user.click(screen.getByRole("button", { name: "Exportar resultados en CSV" }));
+
+    await waitFor(() => expect(blobs).toHaveLength(1));
+    const csv = await blobs[0].text();
+    expect(csv).toContain("Nombre;Grupos musculares;Dificultad;Tipo;Descripción");
+    expect(csv).toContain("Sentadilla;Piernas;intermedio;Global;Básico de piernas");
+    expect(csv).not.toContain("Press de banca");
+    // Exportar no pagina: pide todos los resultados con el mismo filtro y orden.
+    expect(requests.at(-1)).toEqual({ q: "sentadilla", sort: "nombre", order: "asc" });
+  });
+
+  it("la opción Todo exporta sin filtros", async () => {
+    const blobs = interceptarDescarga();
+    const requests = registrar("*/api/exercises", () =>
+      HttpResponse.json({ exercises: ejercicios }),
+    );
+    const { user } = renderizarApp("/ejercicios");
+
+    await screen.findByText("3 ejercicios");
+    await user.selectOptions(screen.getByLabelText("Filtrar dificultad"), "intermedio");
+    await user.click(screen.getByRole("button", { name: "Exportar" }));
+    await user.click(screen.getByRole("button", { name: "Exportar todo en CSV" }));
+
+    await waitFor(() => expect(blobs).toHaveLength(1));
+    expect(requests.at(-1)).toEqual({});
+    expect((await blobs[0].text()).split("\r\n").filter(Boolean)).toHaveLength(4);
+  });
+});
+
+describe("Rutinas: búsqueda en el backend", () => {
+  it("busca rutinas con q", async () => {
+    const requests = registrar("*/api/workout-templates", (params) =>
+      HttpResponse.json({ workoutTemplates: params.get("q") ? [rutinas[0]] : rutinas }),
+    );
+    const { user } = renderizarApp("/rutinas");
+
+    await screen.findByText("Piernas pesadas");
+    await user.type(screen.getByLabelText("Buscar rutina"), "piernas");
+
+    await waitFor(() => expect(requests.at(-1)).toMatchObject({ q: "piernas", page: "1" }));
+  });
+});
+
+describe("Historial: búsqueda y exportación de todas las páginas", () => {
+  it("combina la búsqueda con la paginación", async () => {
+    const requests = registrar("*/api/workouts", () =>
+      HttpResponse.json(pagina([crearEntrenamiento()])),
+    );
+    const { user } = renderizarApp("/actividad/historial");
+
+    await screen.findByText("Todas las sesiones");
+    await user.type(screen.getByLabelText("Buscar entrenamiento"), "piernas");
+
+    await waitFor(() =>
+      expect(requests.at(-1)).toEqual({
+        q: "piernas",
+        sort: "timestamp",
+        order: "desc",
+        page: "1",
+        limit: "10",
+      }),
+    );
+  });
+
+  it("la opción Todo recorre todas las páginas", async () => {
+    const blobs = interceptarDescarga();
+    const requests = registrar("*/api/workouts", (params) => {
+      const page = Number(params.get("page") || 1);
+      const limit = Number(params.get("limit") || 10);
+      return HttpResponse.json({
+        workouts: [crearEntrenamiento({ id: page, nombre: `Sesión ${page}` })],
+        pagination: { page, limit, total: 2, totalPages: limit === 100 ? 2 : 1 },
+      });
+    });
+    const { user } = renderizarApp("/actividad/historial");
+
+    await screen.findByText("Todas las sesiones");
+    await user.click(screen.getByRole("button", { name: "Exportar" }));
+    await user.click(screen.getByRole("button", { name: "Exportar todo en CSV" }));
+
+    await waitFor(() => expect(blobs).toHaveLength(1));
+    const exportRequests = requests.filter((params) => params.limit === "100");
+    expect(exportRequests.map((params) => params.page)).toEqual(["1", "2"]);
+    const csv = await blobs[0].text();
+    expect(csv).toContain("Sesión 1");
+    expect(csv).toContain("Sesión 2");
+  });
+});
+
+describe("paginación y orden en el backend", () => {
+  it("Ejercicios: el orden y la página viajan como parámetros", async () => {
+    const requests = registrar("*/api/exercises", (params) =>
+      HttpResponse.json({
+        exercises: ejercicios,
+        pagination: { page: Number(params.get("page")), limit: 10, total: 23, totalPages: 3 },
+      }),
+    );
+    const { user } = renderizarApp("/ejercicios");
+
+    expect(await screen.findByText("23 ejercicios")).toBeInTheDocument();
+    await user.selectOptions(screen.getAllByLabelText("Ordenar")[0], "nombre:desc");
+    await waitFor(() =>
+      expect(requests.at(-1)).toMatchObject({ sort: "nombre", order: "desc", page: "1" }),
+    );
+
+    await user.click(screen.getAllByRole("button", { name: "Página siguiente" })[0]);
+    await waitFor(() =>
+      expect(requests.at(-1)).toMatchObject({ sort: "nombre", order: "desc", page: "2" }),
+    );
+  });
+
+  it("Historial: cambiar el orden vuelve a la primera página", async () => {
+    const requests = registrar("*/api/workouts", (params) =>
+      HttpResponse.json({
+        workouts: [crearEntrenamiento()],
+        pagination: { page: Number(params.get("page")), limit: 10, total: 25, totalPages: 3 },
+      }),
+    );
+    const { user } = renderizarApp("/actividad/historial");
+
+    await screen.findByText("Todas las sesiones");
+    await user.click(screen.getByRole("button", { name: "Página siguiente" }));
+    await waitFor(() => expect(requests.at(-1)).toMatchObject({ page: "2" }));
+
+    await user.selectOptions(screen.getByLabelText("Ordenar"), "timestamp:asc");
+    await waitFor(() =>
+      expect(requests.at(-1)).toMatchObject({ sort: "timestamp", order: "asc", page: "1" }),
+    );
   });
 });

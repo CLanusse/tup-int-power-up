@@ -98,6 +98,8 @@ test("el historial se protege: no se puede borrar un ejercicio ya registrado", a
   await expect(page.getByText(/Se registró/)).toBeVisible();
 
   await page.getByRole("link", { name: "Ejercicios" }).click();
+  // El catálogo está paginado: se busca el ejercicio para encontrarlo.
+  await page.getByPlaceholder("Buscar ejercicio").fill(nombreEjercicio);
   await page.getByRole("button", { name: new RegExp(`^${nombreEjercicio}`) }).click();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: `Eliminar ${nombreEjercicio}` }).click();
