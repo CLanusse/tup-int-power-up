@@ -17,6 +17,26 @@ Aplicación web para planificar, registrar y seguir entrenamientos físicos.
 > cuerpos, códigos de estado, mensajes de error, JWT y permisos). El backend con Node.js, Express,
 > TypeScript y PostgreSQL corresponde a la siguiente entrega.
 
+## Entrega final (en curso)
+
+La entrega final suma el backend (Node.js, Express, TypeScript, Sequelize y PostgreSQL) en la
+carpeta [`backend/`](backend/) y conecta el frontend con la API real. Se construye tarjeta por
+tarjeta en el [tablero](https://trello.com/b/E1dQvGQA/powerup), con la etiqueta "Entrega final".
+
+El prototipo de la entrega 1 queda preservado, sin cambios, en la rama protegida
+[`entrega-1/prototipo`](https://github.com/CLanusse/tup-int-power-up/tree/entrega-1/prototipo)
+y en el tag [`v1.0.0-entrega-1`](https://github.com/CLanusse/tup-int-power-up/releases/tag/v1.0.0-entrega-1).
+
+Para levantar el backend en local:
+
+```bash
+docker compose up        # PostgreSQL, API en http://localhost:3001 y pgAdmin en http://localhost:5050
+```
+
+O sin Docker para la API: `cd backend`, `cp sample.env .env`, `npm install`, `npm run migrate` y `npm run dev`.
+
+- Datos de prueba: [docs/datos-de-prueba.md](docs/datos-de-prueba.md)
+
 ## Enlaces
 
 | Recurso                 | URL                                          |
@@ -27,6 +47,7 @@ Aplicación web para planificar, registrar y seguir entrenamientos físicos.
 
 ## Índice
 
+- [Entrega final (en curso)](#entrega-final-en-curso)
 - [Cómo probar el prototipo](#cómo-probar-el-prototipo)
 - [Funcionalidades](#funcionalidades)
 - [Perfiles y permisos](#perfiles-y-permisos)
@@ -183,7 +204,7 @@ npm ci
 npm run dev          # http://localhost:5173
 ```
 
-Variables de entorno opcionales (`frontend/.env`, ver [`.env.example`](frontend/.env.example)):
+Variables de entorno opcionales (`frontend/.env`, ver [`sample.env`](frontend/sample.env)):
 
 | Variable            | Valor por defecto        | Descripción                                        |
 | ------------------- | ------------------------ | -------------------------------------------------- |

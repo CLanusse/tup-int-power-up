@@ -1,12 +1,14 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * Tests end-to-end del prototipo: levantan solo el frontend con Vite. La API la
- * responde el mock (MSW) dentro del navegador, sin backend ni base de datos.
+ * Tests end-to-end: levantan la API real sobre la base de tests (app_database_test,
+ * migrada y con seeders) y el frontend con Vite. Requiere PostgreSQL disponible
+ * (docker compose up -d database).
  *
- * Cada test usa un contexto de navegador nuevo, así que parte de los datos
- * iniciales (cuenta demo, admin y catálogo).
+ * No ejecutar en paralelo con los tests de integración del backend: comparten la base.
  */
+const API_PORT = 4000;
 const WEB_PORT = 5174;
 
 export default defineConfig({
@@ -20,15 +22,23 @@ export default defineConfig({
     trace: "on-first-retry",
     locale: "es-AR",
     timezoneId: "America/Argentina/Buenos_Aires",
-    // El Service Worker de MSW debe poder interceptar las requests.
-    serviceWorkers: "allow",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: {
-    command: `npx vite --host 127.0.0.1 --port ${WEB_PORT} --strictPort`,
-    url: `http://127.0.0.1:${WEB_PORT}`,
-    env: { VITE_USE_MOCK_API: "true", VITE_MOCK_DELAY: "50" },
-    reuseExistingServer: false,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: "npm run start:e2e",
+      cwd: fileURLToPath(new URL("../backend/", import.meta.url)),
+      url: `http://127.0.0.1:${API_PORT}/api/health`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    {
+      command: `npx vite --host 127.0.0.1 --port ${WEB_PORT} --strictPort`,
+      url: `http://127.0.0.1:${WEB_PORT}`,
+      // Sin clave de reCAPTCHA: los e2e no pueden resolver el captcha, aunque el .env local la tenga.
+      env: { VITE_API_URL: `http://127.0.0.1:${API_PORT}/api`, VITE_RECAPTCHA_SITE_KEY: "" },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
 });

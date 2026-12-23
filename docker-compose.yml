@@ -1,0 +1,78 @@
+services:
+  database:
+    image: postgres:17-alpine
+    container_name: app_database
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: app_database
+      POSTGRES_USER: app_user
+      POSTGRES_PASSWORD: app_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app_network
+    healthcheck:
+        test: ["CMD-SHELL", "pg_isready -U app_user -d app_database"]
+        interval: 10s
+        timeout: 5s
+        retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    container_name: app_backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      DB_HOST: database
+      DB_PORT: 5432
+      DB_NAME: app_database
+      DB_USER: app_user
+      DB_PASSWORD: app_password
+      JWT_SECRET: clave_local_larga_para_desarrollo
+      CORS_ORIGIN: http://localhost:5173
+      EMAIL_TRANSPORT: console
+    # Al arrancar aplica las migraciones y los seeders pendientes: con "docker compose up"
+    # la base queda lista para evaluar. Los seeders quedan registrados, así que reiniciar
+    # el contenedor no duplica datos.
+    command: sh -c "npm run db:setup && npm run dev"
+    ports:
+      - "3001:3001"
+      - "9229:9229"
+    volumes:
+      - ./backend:/app
+      - backend_node_modules:/app/node_modules
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      - app_network
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: app_pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    depends_on:
+      - database
+    networks:
+      - app_network
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+
+volumes:
+  postgres_data:
+  backend_node_modules:
+  pgadmin_data:
+
+networks:
+  app_network:
+    driver: bridge
