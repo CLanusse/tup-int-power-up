@@ -50,3 +50,10 @@ Copiar `sample.env` a `.env` (`.env` está en `.gitignore`):
 | ------------------------- | --------------------------------------------------------------- |
 | `VITE_API_URL`            | URL de la API (por defecto `http://localhost:3001/api`)         |
 | `VITE_RECAPTCHA_SITE_KEY` | Clave pública de reCAPTCHA v2. Sin ella el widget no se muestra |
+
+## Búsqueda y exportación
+
+- `hooks/useDebounce.js`: los buscadores consultan al backend recién cuando el texto
+  deja de cambiar durante 300 ms.
+- `components/Common/ExportMenu.jsx` y `utils/exportUtils.js`: exportan a PDF (jsPDF,
+  cargado al exportar) y CSV, con los filtros activos o sin filtros.
