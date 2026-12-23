@@ -1,8 +1,14 @@
-import { apiRequest, jsonBody } from "./api";
+import { apiRequest, jsonBody, toQueryString } from "./api";
 
-export async function getExercises() {
-  const data = await apiRequest("/exercises");
+/** params: { q, dificultad, muscleGroupId } — búsqueda y filtros se resuelven en el backend. */
+export async function getExercises(params = {}) {
+  const data = await apiRequest(`/exercises${toQueryString(params)}`);
   return data.exercises;
+}
+
+/** Una página del listado: { exercises, pagination }. */
+export function getExercisePage(params = {}) {
+  return apiRequest(`/exercises${toQueryString(params)}`);
 }
 
 export async function createExercise(payload) {

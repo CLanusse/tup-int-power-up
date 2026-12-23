@@ -1,10 +1,21 @@
 import { Search } from "lucide-react";
+import SortSelect from "../Common/SortSelect";
+
+const SORT_OPTIONS = [
+  { value: "nombre:asc", label: "Nombre (A-Z)" },
+  { value: "nombre:desc", label: "Nombre (Z-A)" },
+  { value: "dificultad:asc", label: "Dificultad: de menor a mayor" },
+  { value: "dificultad:desc", label: "Dificultad: de mayor a menor" },
+  { value: "createdAt:desc", label: "Más recientes" },
+];
 
 function ExerciseFilters({
   search,
   difficulty,
   groupId,
   groups,
+  sortValue,
+  onSortChange,
   onSearchChange,
   onDifficultyChange,
   onGroupChange,
@@ -41,6 +52,7 @@ function ExerciseFilters({
           </option>
         ))}
       </select>
+      <SortSelect options={SORT_OPTIONS} value={sortValue} onChange={onSortChange} />
     </div>
   );
 }

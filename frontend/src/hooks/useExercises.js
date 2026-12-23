@@ -1,47 +1,66 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useListQuery } from "./useListQuery";
 import {
   createExercise,
   createMuscleGroup,
   deleteExercise,
   deleteMuscleGroup,
-  getExercises,
+  getExercisePage,
   getMuscleGroups,
   updateExercise,
   updateMuscleGroup,
 } from "../services/exerciseService";
-import {
-  EMPTY_EXERCISE,
-  exerciseFormToPayload,
-  exerciseToForm,
-  filterExercises,
-} from "../utils/exerciseUtils";
+import { EMPTY_EXERCISE, exerciseFormToPayload, exerciseToForm } from "../utils/exerciseUtils";
 
 function byName(a, b) {
   return a.nombre.localeCompare(b.nombre, "es");
 }
 
+const EMPTY_PAGE = { page: 1, totalPages: 1, total: 0 };
+
 export function useExercises() {
+  const list = useListQuery("nombre:asc");
   const [exercises, setExercises] = useState([]);
+  const [pagination, setPagination] = useState(EMPTY_PAGE);
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [difficulty, setDifficulty] = useState("");
-  const [groupId, setGroupId] = useState("");
+  const [difficulty, setDifficultyValue] = useState("");
+  const [groupId, setGroupIdValue] = useState("");
   const [selectedId, setSelectedId] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_EXERCISE);
   const [formOpen, setFormOpen] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  // Filtros del listado (sin página): los usa también la exportación.
+  const filters = { ...list.filterParams, dificultad: difficulty, muscleGroupId: groupId };
 
+  const setDifficulty = useCallback(
+    (value) => {
+      setDifficultyValue(value);
+      list.resetPage();
+    },
+    [list],
+  );
+
+  const setGroupId = useCallback(
+    (value) => {
+      setGroupIdValue(value);
+      list.resetPage();
+    },
+    [list],
+  );
+
+  // Búsqueda (texto retrasado 300 ms), dificultad, grupo, orden y página viajan al backend:
+  // la vista nunca filtra ni ordena el catálogo completo en el navegador.
   useEffect(() => {
     let active = true;
 
-    Promise.all([getExercises(), getMuscleGroups()])
-      .then(([exerciseData, groupData]) => {
+    getExercisePage({ ...list.params, dificultad: difficulty, muscleGroupId: groupId })
+      .then((data) => {
         if (!active) return;
-        setExercises(exerciseData);
-        setGroups(groupData);
+        setExercises(data.exercises);
+        setPagination(data.pagination || { ...EMPTY_PAGE, total: data.exercises.length });
       })
       .catch((requestError) => {
         if (active) setError(requestError.message);
@@ -50,6 +69,21 @@ export function useExercises() {
         if (active) setLoading(false);
       });
 
+    return () => {
+      active = false;
+    };
+  }, [list.params, difficulty, groupId]);
+
+  // Todos los grupos: los usan los selectores del filtro y del formulario.
+  useEffect(() => {
+    let active = true;
+    getMuscleGroups()
+      .then((data) => {
+        if (active) setGroups(data);
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      });
     return () => {
       active = false;
     };
@@ -95,6 +129,7 @@ export function useExercises() {
           : [...current, saved]
         ).sort(byName),
       );
+      if (!editingId) setPagination((current) => ({ ...current, total: current.total + 1 }));
       notify(editingId ? `Se actualizó ${saved.nombre}.` : `Se creó ${saved.nombre}.`);
       closeForm();
       setSelectedId(saved.id);
@@ -109,6 +144,7 @@ export function useExercises() {
     try {
       await deleteExercise(exercise.id);
       setExercises((current) => current.filter((item) => item.id !== exercise.id));
+      setPagination((current) => ({ ...current, total: Math.max(0, current.total - 1) }));
       notify(`Se eliminó ${exercise.nombre}.`);
     } catch (requestError) {
       setSuccess("");
@@ -176,12 +212,17 @@ export function useExercises() {
   }
 
   return {
-    exercises: filterExercises(exercises, search, difficulty, groupId),
-    totalExercises: exercises.length,
+    exercises,
+    totalExercises: pagination.total,
+    pagination,
+    setPage: list.setPage,
+    sortValue: list.sortValue,
+    setSort: list.setSort,
+    filters,
     groups,
     loading,
-    search,
-    setSearch,
+    search: list.search,
+    setSearch: list.setSearch,
     difficulty,
     setDifficulty,
     groupId,
