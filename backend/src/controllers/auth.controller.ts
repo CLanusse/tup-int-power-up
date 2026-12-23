@@ -4,7 +4,9 @@ import {
   getProfile,
   loginUser,
   registerUser,
-  updateProfile
+  resendVerification,
+  updateProfile,
+  verifyEmail
 } from '../services/auth.service';
 import { getAuthenticatedUserId } from '../utils/getAuthenticatedUserId';
 
@@ -52,3 +54,19 @@ export async function cambiarPassword(req: Request, res: Response, next: NextFun
     next(error);
   }
 }
+
+type BodyHandler = (body: never) => Promise<unknown>;
+
+/** Controlador para los endpoints públicos que solo procesan el body. */
+function fromBody(handler: BodyHandler) {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      res.json(await handler(req.body as never));
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+
+export const verificarEmail = fromBody(verifyEmail);
+export const reenviarVerificacion = fromBody(resendVerification);

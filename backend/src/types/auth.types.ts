@@ -18,6 +18,15 @@ export interface UpdateProfileBody {
   email?: string;
 }
 
+export interface EmailRequestBody {
+  email: string;
+}
+
+export interface VerifyEmailBody {
+  email: string;
+  codigo: string;
+}
+
 export interface ChangePasswordBody {
   passwordActual: string;
   passwordNueva: string;

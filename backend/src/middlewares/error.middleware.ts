@@ -4,6 +4,7 @@ import { AppError } from '../utils/AppError';
 
 interface HttpErrorBody {
   error: string;
+  code?: string;
   details?: { field?: string; message: string }[];
   message?: string;
 }
@@ -25,7 +26,10 @@ function isJsonSyntaxError(error: unknown): boolean {
  */
 export function mapKnownError(error: unknown): MappedError | null {
   if (error instanceof AppError) {
-    return { status: error.statusCode, body: { error: error.message } };
+    return {
+      status: error.statusCode,
+      body: error.code ? { error: error.message, code: error.code } : { error: error.message }
+    };
   }
 
   if (isJsonSyntaxError(error)) {
