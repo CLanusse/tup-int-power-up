@@ -1,6 +1,7 @@
 import { AuthUser } from '../types/auth.types';
 import { TrainingProgramRequestBody } from '../types/trainingProgram.types';
 import { AppError } from '../utils/AppError';
+import { ListQuery } from '../utils/listQuery';
 import { assertDateOrder, parseOptionalDate } from '../utils/dates';
 import { assertCanModify, resolveOwnerId } from '../utils/permissions';
 import {
@@ -8,7 +9,8 @@ import {
   deleteTrainingProgram as deleteTrainingProgramRepo,
   findTrainingProgramById,
   findTrainingPrograms,
-  updateTrainingProgram as updateTrainingProgramRepo
+  updateTrainingProgram as updateTrainingProgramRepo,
+  TrainingProgramFilters
 } from '../repositories/trainingProgram.repository';
 
 const RESOURCE_LABEL = 'un programa';
@@ -32,9 +34,9 @@ async function getVisibleProgram(id: number, user: AuthUser) {
   return trainingProgram;
 }
 
-export async function listTrainingPrograms(user: AuthUser) {
-  const trainingPrograms = await findTrainingPrograms(user.id);
-  return { trainingPrograms };
+export async function listTrainingPrograms(user: AuthUser, filters: TrainingProgramFilters = {}, query: ListQuery = {}) {
+  const { rows: trainingPrograms, pagination } = await findTrainingPrograms(user.id, filters, query);
+  return pagination ? { trainingPrograms, pagination } : { trainingPrograms };
 }
 
 export async function getTrainingProgramById(id: number, user: AuthUser) {
