@@ -21,7 +21,9 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:watch": "vitest",
-    "coverage": "vitest run --coverage"
+    "coverage": "vitest run --coverage",
+    "e2e:prepare": "node scripts/ensure-test-database.js && cross-env NODE_ENV=test DATABASE_URL= node scripts/reset-database.js && cross-env NODE_ENV=test DATABASE_URL= npm run db:setup",
+    "start:e2e": "npm run e2e:prepare && cross-env NODE_ENV=test DATABASE_URL= RECAPTCHA_SECRET_KEY= EMAIL_TRANSPORT=memory PORT=4000 CORS_ORIGIN=http://127.0.0.1:5174 ts-node-dev --transpile-only src/server.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
