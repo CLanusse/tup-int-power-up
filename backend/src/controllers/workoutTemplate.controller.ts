@@ -7,10 +7,12 @@ import {
   updateWorkoutTemplate
 } from '../services/workoutTemplate.service';
 import { getAuthenticatedUser } from '../utils/getAuthenticatedUserId';
+import { ListQuery } from '../utils/listQuery';
 
 export async function index(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await listWorkoutTemplates(getAuthenticatedUser(req));
+    const q = typeof req.query.q === 'string' ? req.query.q : undefined;
+    const result = await listWorkoutTemplates(getAuthenticatedUser(req), q, req.query as ListQuery);
     res.json(result);
   } catch (error) {
     next(error);
