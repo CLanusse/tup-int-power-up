@@ -1,15 +1,16 @@
-// Prototipo: por defecto la API es /api en el mismo origen y la responde el mock (MSW).
-const API_BASE_URL = import.meta.env.VITE_API_URL || `${window.location.origin}/api`;
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001/api";
 
 export const TOKEN_KEY = "token";
 export const USER_KEY = "user";
 
 export class ApiError extends Error {
-  constructor(message, status, details = []) {
+  constructor(message, status, details = [], code) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.details = details;
+    /** Código estable de la API, por ejemplo EMAIL_NOT_VERIFIED. */
+    this.code = code;
   }
 }
 
@@ -70,7 +71,12 @@ export async function apiRequest(path, options = {}) {
   const data = response.status === 204 ? null : await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new ApiError(buildErrorMessage(data, response.status), response.status, data?.details);
+    throw new ApiError(
+      buildErrorMessage(data, response.status),
+      response.status,
+      data?.details,
+      data?.code,
+    );
   }
 
   return data;
