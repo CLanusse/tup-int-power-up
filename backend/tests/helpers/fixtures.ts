@@ -16,14 +16,18 @@ export interface TestUser {
   password: string;
 }
 
-export async function createUser(options: { rol?: Role; nombre?: string; email?: string; password?: string } = {}): Promise<TestUser> {
+export async function createUser(
+  options: { rol?: Role; nombre?: string; email?: string; password?: string; verificado?: boolean } = {}
+): Promise<TestUser> {
   sequence += 1;
   const password = options.password ?? 'Clave123!';
   const user = await User.create({
     nombre: options.nombre ?? `Usuario ${sequence}`,
     email: options.email ?? `usuario${sequence}@test.com`,
     password,
-    rol: options.rol ?? 'usuario'
+    rol: options.rol ?? 'usuario',
+    // Las cuentas de los tests ya confirmaron su correo, salvo que el test diga lo contrario.
+    emailVerificadoAt: options.verificado === false ? null : new Date()
   });
 
   return { user, token: generarToken(user), password };

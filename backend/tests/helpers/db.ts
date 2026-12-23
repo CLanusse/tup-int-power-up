@@ -1,6 +1,7 @@
 import { sequelize } from '../../src/models';
 
 const TABLES = [
+  'user_tokens',
   'workout_sets',
   'workouts',
   'scheduled_workouts',
