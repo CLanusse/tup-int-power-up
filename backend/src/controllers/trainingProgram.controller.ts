@@ -7,10 +7,16 @@ import {
   updateTrainingProgram
 } from '../services/trainingProgram.service';
 import { getAuthenticatedUser } from '../utils/getAuthenticatedUserId';
+import { TrainingProgramFilters } from '../repositories/trainingProgram.repository';
+import { ListQuery } from '../utils/listQuery';
 
 export async function index(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const result = await listTrainingPrograms(getAuthenticatedUser(req));
+    const { q, estado } = req.query;
+    const result = await listTrainingPrograms(getAuthenticatedUser(req), {
+      q: typeof q === 'string' ? q : undefined,
+      estado: estado as TrainingProgramFilters['estado']
+    }, req.query as ListQuery);
     res.json(result);
   } catch (error) {
     next(error);

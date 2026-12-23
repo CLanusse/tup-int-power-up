@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LIST_PAGE_SIZE, useListQuery } from "./useListQuery";
 import { getProgramAdherence } from "../services/metricsService";
 import { getRoutines } from "../services/routineService";
 import {
@@ -9,7 +10,7 @@ import {
   deleteScheduledWorkout,
   deleteTrainingProgram,
   getTrainingProgram,
-  getTrainingPrograms,
+  getTrainingProgramPage,
   updateProgramWeek,
   updateScheduledWorkout,
   updateTrainingProgram,
@@ -60,13 +61,35 @@ function indexAdherence(program) {
   return sessions;
 }
 
+const DEFAULT_SORT = "createdAt:desc";
+const EMPTY_PAGE = { page: 1, totalPages: 1, total: 0 };
+
+function pageOf(data) {
+  return data.pagination || { ...EMPTY_PAGE, total: data.trainingPrograms.length };
+}
+
 export function useTrainingPlans() {
   const [programs, setPrograms] = useState([]);
+  const [pagination, setPagination] = useState(EMPTY_PAGE);
   const [selectedProgram, setSelectedProgram] = useState(null);
   const [routines, setRoutines] = useState([]);
   const [adherence, setAdherence] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // Búsqueda (retrasada 300 ms), estado, orden y página: todo viaja al backend.
+  const list = useListQuery(DEFAULT_SORT);
+  const [estado, setEstadoValue] = useState("");
+  const filters = { ...list.filterParams, estado };
+  const filtersReady = useRef(false);
+
+  const setEstado = useCallback(
+    (value) => {
+      setEstadoValue(value);
+      list.resetPage();
+    },
+    [list],
+  );
 
   const [programFormOpen, setProgramFormOpen] = useState(false);
   const [editingProgramId, setEditingProgramId] = useState(null);
@@ -86,14 +109,17 @@ export function useTrainingPlans() {
 
     async function load() {
       try {
-        const [programData, routineData] = await Promise.all([
-          getTrainingPrograms(),
+        const [sort, order] = DEFAULT_SORT.split(":");
+        const [programPage, routineData] = await Promise.all([
+          getTrainingProgramPage({ sort, order, page: 1, limit: LIST_PAGE_SIZE }),
           getRoutines(),
         ]);
 
         if (!active) return;
 
+        const programData = programPage.trainingPrograms;
         setPrograms(programData);
+        setPagination(pageOf(programPage));
         setRoutines(routineData);
 
         if (programData.length > 0) {
@@ -120,6 +146,31 @@ export function useTrainingPlans() {
     };
   }, []);
 
+  // Al cambiar la búsqueda, el estado, el orden o la página se vuelve a pedir el listado.
+  // La primera vez lo carga el efecto inicial; el plan seleccionado se mantiene aunque no
+  // esté en la página visible.
+  useEffect(() => {
+    if (!filtersReady.current) {
+      filtersReady.current = true;
+      return undefined;
+    }
+    let active = true;
+
+    getTrainingProgramPage({ ...list.params, estado })
+      .then((data) => {
+        if (!active) return;
+        setPrograms(data.trainingPrograms);
+        setPagination(pageOf(data));
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [list.params, estado]);
+
   async function loadProgram(programId) {
     const [detail, [report]] = await Promise.all([
       getTrainingProgram(programId),
@@ -140,8 +191,10 @@ export function useTrainingPlans() {
   }
 
   async function reloadPrograms(preferredId) {
-    const nextPrograms = await getTrainingPrograms();
+    const data = await getTrainingProgramPage({ ...list.params, estado });
+    const nextPrograms = data.trainingPrograms;
     setPrograms(nextPrograms);
+    setPagination(pageOf(data));
 
     const nextId =
       preferredId && nextPrograms.some((program) => program.id === preferredId)
@@ -370,6 +423,15 @@ export function useTrainingPlans() {
 
   return {
     programs,
+    pagination,
+    setPage: list.setPage,
+    sortValue: list.sortValue,
+    setSort: list.setSort,
+    search: list.search,
+    setSearch: list.setSearch,
+    estado,
+    setEstado,
+    filters,
     selectedProgram,
     routines: availableRoutines,
     adherence,

@@ -1,14 +1,132 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it } from "vitest";
-import { admin, usuario } from "../handlers";
+import { describe, expect, it, vi } from "vitest";
+import { admin, programa, usuario } from "../handlers";
 import { renderizarApp } from "../renderizarApp";
 import { server } from "../server";
 
 /**
- * Administración de usuarios: alta, edición y baja. Las pruebas de búsqueda,
- * orden y exportación de las tablas se suman en las tarjetas de listados.
+ * Búsqueda en el backend con debounce de 300 ms y exportación a PDF/CSV de las tablas.
+ * Los handlers registran cada request para comprobar que los filtros viajan como
+ * parámetros y que escribir rápido dispara una sola consulta.
  */
+function registrar(path, responder) {
+  const requests = [];
+  server.use(
+    http.get(path, ({ request }) => {
+      const url = new URL(request.url);
+      requests.push(Object.fromEntries(url.searchParams));
+      return responder(url.searchParams);
+    }),
+  );
+  return requests;
+}
+
+function interceptarDescarga() {
+  const blobs = [];
+  URL.createObjectURL = vi.fn((blob) => {
+    blobs.push(blob);
+    return "blob:powerup";
+  });
+  URL.revokeObjectURL = vi.fn();
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  return blobs;
+}
+
+describe("Planes: búsqueda, orden, paginación y exportación en el backend", () => {
+  it("escribir rápido dispara una sola consulta con q", async () => {
+    const requests = registrar("*/api/training-programs", () =>
+      HttpResponse.json({ trainingPrograms: [programa] }),
+    );
+    const { user } = renderizarApp("/planes");
+
+    await screen.findAllByText(programa.nombre);
+    await user.type(screen.getByLabelText("Buscar plan"), "hiper");
+
+    await waitFor(() => expect(requests.filter((params) => params.q)).toHaveLength(1));
+    // Pasado el debounce no llega ninguna consulta más.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(requests.filter((params) => params.q)).toEqual([
+      { q: "hiper", sort: "createdAt", order: "desc", page: "1", limit: "10" },
+    ]);
+  });
+
+  it("busca planes y filtra por estado", async () => {
+    const requests = registrar("*/api/training-programs", () =>
+      HttpResponse.json({ trainingPrograms: [programa] }),
+    );
+    const { user } = renderizarApp("/planes");
+
+    await screen.findAllByText(programa.nombre);
+    await user.selectOptions(screen.getByLabelText("Filtrar estado"), "finalizado");
+    await user.type(screen.getByLabelText("Buscar plan"), "fuerza");
+
+    await waitFor(() =>
+      expect(requests.at(-1)).toMatchObject({ q: "fuerza", estado: "finalizado", page: "1" }),
+    );
+  });
+
+  it("el orden y la página viajan como parámetros", async () => {
+    const requests = registrar("*/api/training-programs", (params) =>
+      HttpResponse.json({
+        trainingPrograms: [programa],
+        pagination: { page: Number(params.get("page")), limit: 10, total: 23, totalPages: 3 },
+      }),
+    );
+    const { user } = renderizarApp("/planes");
+
+    expect(await screen.findByText("Página 1 de 3 · 23 registros")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Ordenar"), "nombre:asc");
+    await waitFor(() =>
+      expect(requests.at(-1)).toMatchObject({ sort: "nombre", order: "asc", page: "1" }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Página siguiente" }));
+    await waitFor(() =>
+      expect(requests.at(-1)).toMatchObject({ sort: "nombre", order: "asc", page: "2" }),
+    );
+  });
+
+  it("exporta a CSV los resultados filtrados y, con Todo, sin filtros", async () => {
+    const blobs = interceptarDescarga();
+    const global = {
+      ...programa,
+      id: 41,
+      nombre: "Fuerza global",
+      userId: null,
+      estado: "finalizado",
+      objetivo: null,
+      fechaInicio: null,
+    };
+    const requests = registrar("*/api/training-programs", (params) =>
+      HttpResponse.json({
+        trainingPrograms: params.get("estado") ? [global] : [programa, global],
+      }),
+    );
+    const { user } = renderizarApp("/planes");
+
+    await screen.findAllByText(programa.nombre);
+    await user.selectOptions(screen.getByLabelText("Filtrar estado"), "finalizado");
+    await user.click(screen.getByRole("button", { name: "Exportar" }));
+    await user.click(screen.getByRole("button", { name: "Exportar resultados en CSV" }));
+
+    await waitFor(() => expect(blobs).toHaveLength(1));
+    const filtrado = await blobs[0].text();
+    expect(filtrado).toContain("Nombre;Tipo;Estado;Inicio;Fin;Objetivo");
+    expect(filtrado).toContain("Fuerza global;Global;Finalizado;;;");
+    expect(filtrado).not.toContain("Hipertrofia base");
+    // Exportar no pagina: pide todos los resultados con el mismo filtro y orden.
+    expect(requests.at(-1)).toEqual({ sort: "createdAt", order: "desc", estado: "finalizado" });
+
+    await user.click(screen.getByRole("button", { name: "Exportar" }));
+    await user.click(screen.getByRole("button", { name: "Exportar todo en CSV" }));
+
+    await waitFor(() => expect(blobs).toHaveLength(2));
+    expect(requests.at(-1)).toEqual({});
+    expect(await blobs[1].text()).toContain("Hipertrofia base;Personal;Activo;");
+  });
+});
+
 describe("Usuarios: alta, edición y baja", () => {
   const cuentas = [
     { ...admin, workoutCount: 0 },

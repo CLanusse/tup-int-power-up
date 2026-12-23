@@ -998,9 +998,82 @@ a.completed-label {
   }
 }
 
+/* --- Búsqueda y exportación de listados --- */
+.list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.list-toolbar .search-field {
+  flex: 1 1 260px;
+}
+.list-toolbar select {
+  flex: 0 1 220px;
+}
+.export-menu {
+  position: relative;
+}
+.export-options {
+  position: absolute;
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 10px;
+  min-width: 290px;
+  margin-top: 6px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+.export-options > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.export-options span {
+  flex: 1;
+  font-size: 13px;
+}
+.export-options .ghost-button {
+  min-height: 34px;
+  padding: 0 10px;
+}
+.result-toolbar {
+  align-items: center;
+  justify-content: space-between;
+}
+.result-toolbar .result-count {
+  margin: 0;
+}
 .row-actions {
   display: flex;
   gap: 6px;
   justify-content: flex-end;
   align-items: center;
+}
+.sort-select {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 1 220px;
+}
+.sort-select svg {
+  position: absolute;
+  left: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.sort-select select {
+  width: 100%;
+  padding-left: 36px;
+}
+.compact-toolbar {
+  margin-bottom: 12px;
+}
+.compact-toolbar .sort-select {
+  flex: 0 1 170px;
 }

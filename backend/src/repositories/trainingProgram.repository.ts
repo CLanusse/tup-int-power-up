@@ -1,5 +1,12 @@
-import { Op } from 'sequelize';
+import { Op, WhereOptions } from 'sequelize';
 import { ProgramWeek, ScheduledWorkout, TrainingProgram, WorkoutTemplate } from '../models';
+import { buildSearchWhere } from '../utils/search';
+import { ListQuery, SortSpec, findList, resolveOrder } from '../utils/listQuery';
+
+export interface TrainingProgramFilters {
+  q?: string;
+  estado?: 'activo' | 'pausado' | 'finalizado';
+}
 
 export interface TrainingProgramCreateData {
   nombre: string;
@@ -25,13 +32,26 @@ const trainingProgramInclude = [
   }
 ];
 
-export function findTrainingPrograms(userId: number) {
-  return TrainingProgram.findAll({
-    where: {
-      [Op.or]: [{ userId: null }, { userId }]
-    },
-    order: [['createdAt', 'DESC']]
-  });
+export const TRAINING_PROGRAM_SORT: SortSpec = {
+  fields: {
+    nombre: (direction) => [['nombre', direction]],
+    estado: (direction) => [['estado', direction], ['nombre', 'ASC']],
+    fechaInicio: (direction) => [['fechaInicio', direction]],
+    createdAt: (direction) => [['createdAt', direction]]
+  },
+  defaultSort: 'createdAt',
+  defaultOrder: 'desc'
+};
+
+/** Planes visibles, con búsqueda por nombre (?q=), filtro por estado, orden y paginación. */
+export function findTrainingPrograms(userId: number, filters: TrainingProgramFilters = {}, query: ListQuery = {}) {
+  const conditions: WhereOptions[] = [{ [Op.or]: [{ userId: null }, { userId }] }];
+  const search = buildSearchWhere(['TrainingProgram.nombre'], filters.q);
+
+  if (search) conditions.push(search);
+  if (filters.estado) conditions.push({ estado: filters.estado });
+
+  return findList(TrainingProgram, { where: { [Op.and]: conditions }, order: resolveOrder(query, TRAINING_PROGRAM_SORT) }, query);
 }
 
 export function findTrainingProgramById(id: number, userId: number) {
