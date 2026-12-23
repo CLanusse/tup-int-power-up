@@ -35,6 +35,8 @@ docker compose up        # PostgreSQL, API en http://localhost:3001 y pgAdmin en
 
 O sin Docker para la API: `cd backend`, `cp sample.env .env`, `npm install`, `npm run migrate` y `npm run dev`.
 
+- Datos de prueba: [docs/datos-de-prueba.md](docs/datos-de-prueba.md)
+
 ## Enlaces
 
 | Recurso                 | URL                                          |

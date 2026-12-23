@@ -9,6 +9,8 @@ import programWeekRoutes from './programWeek.routes';
 import scheduledWorkoutRoutes from './scheduledWorkout.routes';
 import workoutRoutes from './workout.routes';
 import metricsRoutes from './metrics.routes';
+import userRoutes from './user.routes';
+
 
 const router = Router();
 
@@ -31,5 +33,6 @@ router.use('/program-weeks', programWeekRoutes);
 router.use('/scheduled-workouts', scheduledWorkoutRoutes);
 router.use('/workouts', workoutRoutes);
 router.use('/metrics', metricsRoutes);
+router.use('/users', userRoutes);
 
 export default router;
