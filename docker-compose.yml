@@ -35,6 +35,7 @@ services:
       DB_PASSWORD: app_password
       JWT_SECRET: clave_local_larga_para_desarrollo
       CORS_ORIGIN: http://localhost:5173
+      EMAIL_TRANSPORT: console
     # Al arrancar aplica las migraciones y los seeders pendientes: con "docker compose up"
     # la base queda lista para evaluar. Los seeders quedan registrados, así que reiniciar
     # el contenedor no duplica datos.

@@ -8,11 +8,15 @@ export interface UserAttributes {
   email: string;
   password: string;
   rol: Role;
+  emailVerificadoAt: Date | null;
   createdAt?: Date;
   updatedAt?: Date;
 }
 
-type UserCreationAttributes = Optional<UserAttributes, 'id' | 'rol' | 'createdAt' | 'updatedAt'>;
+type UserCreationAttributes = Optional<
+  UserAttributes,
+  'id' | 'rol' | 'emailVerificadoAt' | 'createdAt' | 'updatedAt'
+>;
 
 export class User extends Model<UserAttributes, UserCreationAttributes> implements UserAttributes {
   public id!: number;
@@ -20,6 +24,7 @@ export class User extends Model<UserAttributes, UserCreationAttributes> implemen
   public email!: string;
   public password!: string;
   public rol!: Role;
+  public emailVerificadoAt!: Date | null;
   public readonly createdAt!: Date;
   public readonly updatedAt!: Date;
 
@@ -27,9 +32,14 @@ export class User extends Model<UserAttributes, UserCreationAttributes> implemen
     return bcrypt.compare(password, this.password);
   }
 
+  public get verificado(): boolean {
+    return this.emailVerificadoAt !== null && this.emailVerificadoAt !== undefined;
+  }
+
   public toJSON(): Record<string, unknown> {
     const values = { ...this.get() } as Record<string, unknown>;
     delete values.password;
+    values.verificado = this.verificado;
     return values;
   }
 }
@@ -72,6 +82,10 @@ export function initUserModel(sequelize: Sequelize): typeof User {
         validate: {
           isIn: [[...ROLES]]
         }
+      },
+      emailVerificadoAt: {
+        type: DataTypes.DATE,
+        allowNull: true
       }
     },
     {

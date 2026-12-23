@@ -42,9 +42,9 @@ module.exports = {
       await queryInterface.sequelize.query(
         `
           INSERT INTO "users" (
-            "nombre", "email", "password", "rol", "createdAt", "updatedAt"
+            "nombre", "email", "password", "rol", "emailVerificadoAt", "createdAt", "updatedAt"
           )
-          VALUES (:nombre, :email, :password, :rol, :alta, :alta)
+          VALUES (:nombre, :email, :password, :rol, :verificadoAt, :alta, :alta)
           ON CONFLICT ("email") DO NOTHING;
         `,
         {
@@ -53,6 +53,7 @@ module.exports = {
             email: account.email,
             password,
             rol: account.rol || 'usuario',
+            verificadoAt: account.verificada === false ? null : alta,
             alta
           }
         }

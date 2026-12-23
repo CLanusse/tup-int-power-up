@@ -58,6 +58,7 @@ function AdminUsuarios() {
                 <th scope="col">Nombre</th>
                 <th scope="col">Correo</th>
                 <th scope="col">Rol</th>
+                <th scope="col">Verificada</th>
                 <th scope="col">Entrenamientos</th>
                 <th scope="col">Alta</th>
                 <th scope="col">
@@ -81,6 +82,7 @@ function AdminUsuarios() {
                         {ROLES[item.rol]}
                       </span>
                     </td>
+                    <td>{item.verificado ? "Sí" : "No"}</td>
                     <td>{item.workoutCount}</td>
                     <td>{formatDate(item.createdAt)}</td>
                     <td className="row-actions">

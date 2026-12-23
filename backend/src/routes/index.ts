@@ -10,6 +10,8 @@ import scheduledWorkoutRoutes from './scheduledWorkout.routes';
 import workoutRoutes from './workout.routes';
 import metricsRoutes from './metrics.routes';
 import userRoutes from './user.routes';
+import testRoutes from './test.routes';
+import { isTestEnvironment } from '../config/env';
 
 
 const router = Router();
@@ -34,5 +36,9 @@ router.use('/scheduled-workouts', scheduledWorkoutRoutes);
 router.use('/workouts', workoutRoutes);
 router.use('/metrics', metricsRoutes);
 router.use('/users', userRoutes);
+
+if (isTestEnvironment()) {
+  router.use('/test', testRoutes);
+}
 
 export default router;

@@ -10,6 +10,7 @@ import { initProgramWeekModel, ProgramWeek } from './ProgramWeek';
 import { initScheduledWorkoutModel, ScheduledWorkout } from './ScheduledWorkout';
 import { initTrainingProgramModel, TrainingProgram } from './TrainingProgram';
 import { initUserModel, User } from './User';
+import { initUserTokenModel, UserToken } from './UserToken';
 import { initWorkoutModel, Workout } from './Workout';
 import { initWorkoutSetModel, WorkoutSet } from './WorkoutSet';
 
@@ -50,6 +51,7 @@ initProgramWeekModel(sequelize);
 initScheduledWorkoutModel(sequelize);
 initWorkoutModel(sequelize);
 initWorkoutSetModel(sequelize);
+initUserTokenModel(sequelize);
 
 User.hasMany(WorkoutTemplate, {
   foreignKey: 'userId',
@@ -210,6 +212,9 @@ WorkoutSet.belongsTo(Workout, { foreignKey: 'workoutId', as: 'workout' });
 Exercise.hasMany(WorkoutSet, { foreignKey: 'exerciseId', as: 'workoutSets' });
 WorkoutSet.belongsTo(Exercise, { foreignKey: 'exerciseId', as: 'exercise' });
 
+User.hasMany(UserToken, { foreignKey: 'userId', as: 'tokens', onDelete: 'CASCADE' });
+UserToken.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
 export {
   Sequelize,
   User,
@@ -222,5 +227,6 @@ export {
   ProgramWeek,
   ScheduledWorkout,
   Workout,
-  WorkoutSet
+  WorkoutSet,
+  UserToken
 };

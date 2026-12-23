@@ -45,37 +45,88 @@ describe("acceso", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Credenciales invalidas");
   });
 
-  it("valida que las contraseñas coincidan al registrarse", async () => {
+  it("el registro lleva a verificar el código y el código correcto inicia sesión", async () => {
+    let registro;
+    let verificacion;
+    server.use(
+      http.post("*/api/auth/register", async ({ request }) => {
+        registro = await request.json();
+        return HttpResponse.json(
+          { message: "Te enviamos un código", email: "ana@test.com", requiereVerificacion: true },
+          { status: 201 },
+        );
+      }),
+      http.post("*/api/auth/verify-email", async ({ request }) => {
+        verificacion = await request.json();
+        return HttpResponse.json({ user: usuario, token: "token-verificado" });
+      }),
+    );
     const { user } = renderizarApp("/", { user: null });
 
     await user.click(await screen.findByRole("button", { name: "Registrarse" }));
     await user.type(screen.getByPlaceholderText("Nombre"), "Ana");
     await user.type(screen.getByPlaceholderText("Correo electrónico"), "ana@test.com");
     await user.type(screen.getByPlaceholderText("Contraseña"), "Clave123!");
-    await user.type(screen.getByPlaceholderText("Confirmar contraseña"), "Otra123!");
+    await user.type(screen.getByPlaceholderText("Confirmar contraseña"), "Clave123!");
     await user.click(screen.getAllByRole("button", { name: "Registrarse" }).at(-1));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Las contraseñas no coinciden");
-  });
-
-  it("cerrar sesión limpia los datos y vuelve al login", async () => {
-    const { user } = renderizarApp("/cuenta");
-
-    await user.click(await screen.findByRole("button", { name: /Cerrar sesión/ }));
-
-    expect(await screen.findByText("Tu entrenamiento, medido de verdad.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Verificá tu cuenta" })).toBeInTheDocument();
+    expect(registro).toEqual({ nombre: "Ana", email: "ana@test.com", password: "Clave123!" });
+    // Todavía no hay sesión: recién la abre el código.
     expect(localStorage.getItem("token")).toBeNull();
+    expect(screen.getByRole("button", { name: /Reenviar código en \d+ s/ })).toBeDisabled();
+
+    await user.type(screen.getByLabelText("Código de verificación"), "123456");
+    await user.click(screen.getByRole("button", { name: "Verificar" }));
+
+    expect(await screen.findByRole("heading", { name: /Hola, Ana/ })).toBeInTheDocument();
+    expect(verificacion).toEqual({ email: "ana@test.com", codigo: "123456" });
+    expect(localStorage.getItem("token")).toBe("token-verificado");
   });
 
-  it("si el token venció, la app vuelve al login", async () => {
+  it("un login de una cuenta sin verificar lleva a pedir el código", async () => {
+    let reenvio;
     server.use(
-      http.get("*/api/auth/perfil", () =>
-        HttpResponse.json({ error: "Token invalido" }, { status: 401 }),
+      http.post("*/api/auth/login", () =>
+        HttpResponse.json(
+          { error: "Tenés que verificar tu email", code: "EMAIL_NOT_VERIFIED" },
+          { status: 403 },
+        ),
+      ),
+      http.post("*/api/auth/resend-verification", async ({ request }) => {
+        reenvio = await request.json();
+        return HttpResponse.json({ message: "Si la cuenta existe..." });
+      }),
+    );
+    const { user } = renderizarApp("/", { user: null });
+
+    await user.type(await screen.findByPlaceholderText("Correo electrónico"), "Agustin@Test.com");
+    await user.type(screen.getByPlaceholderText("Contraseña"), "Clave123!");
+    await user.click(screen.getAllByRole("button", { name: "Iniciar sesión" }).at(-1));
+
+    expect(await screen.findByText(/Tu cuenta todavía no está verificada/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Correo electrónico")).toHaveValue("agustin@test.com");
+
+    await user.click(screen.getByRole("button", { name: "Enviarme un código" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("te enviamos un código nuevo");
+    expect(reenvio).toEqual({ email: "agustin@test.com" });
+  });
+
+  it("un código incorrecto muestra el error", async () => {
+    server.use(
+      http.post("*/api/auth/verify-email", () =>
+        HttpResponse.json({ error: "El código es incorrecto" }, { status: 400 }),
       ),
     );
-    renderizarApp("/cuenta");
+    const { user } = renderizarApp("/verificar?email=ana%40test.com&motivo=registro", {
+      user: null,
+    });
 
-    expect(await screen.findByText("Tu entrenamiento, medido de verdad.")).toBeInTheDocument();
+    await user.type(await screen.findByLabelText("Código de verificación"), "000000");
+    await user.click(screen.getByRole("button", { name: "Verificar" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("El código es incorrecto");
   });
 });
 

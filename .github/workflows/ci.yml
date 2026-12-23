@@ -7,7 +7,7 @@ on:
 env:
   NODE_VERSION: 22
 
-# El frontend todavía usa la API simulada (MSW) en sus tests y en los e2e.
+# Los tests del frontend simulan la API con MSW; los e2e corren contra el backend real.
 jobs:
   backend:
     name: Backend (typecheck, build y tests)
@@ -61,22 +61,36 @@ jobs:
       - run: npm run build
 
   e2e:
-    name: End-to-end (Playwright contra la API simulada)
+    name: End-to-end (Playwright)
     runs-on: ubuntu-latest
-    needs: [frontend]
-    defaults:
-      run:
-        working-directory: frontend
+    needs: [backend, frontend]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: app_database
+          POSTGRES_USER: app_user
+          POSTGRES_PASSWORD: app_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app_user -d app_database"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+        working-directory: backend
+      - run: npm ci
+        working-directory: frontend
       - run: npx playwright install --with-deps chromium
+        working-directory: frontend
       - run: npm run test:e2e
+        working-directory: frontend
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

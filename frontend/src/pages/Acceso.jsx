@@ -1,6 +1,5 @@
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import AuthModal from "../components/AuthModal/AuthModal";
-import PrototypeNotice from "../components/Prototype/PrototypeNotice";
 import { useAuth } from "../context/useAuth";
 
 function Acceso() {
@@ -17,9 +16,17 @@ function Acceso() {
         <span>POWERUP</span>
         <h1>Tu entrenamiento, medido de verdad.</h1>
         <p>Registrá cada serie y seguí tu evolución sesión a sesión.</p>
-        <PrototypeNotice />
       </div>
-      <AuthModal open embedded onAuthenticated={() => navigate(destination, { replace: true })} />
+      <AuthModal
+        open
+        embedded
+        onAuthenticated={() => navigate(destination, { replace: true })}
+        onNeedsVerification={(email, motivo) =>
+          navigate(`/verificar?email=${encodeURIComponent(email)}&motivo=${motivo}`, {
+            state: location.state,
+          })
+        }
+      />
     </div>
   );
 }

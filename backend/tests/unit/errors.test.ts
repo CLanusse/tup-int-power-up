@@ -17,6 +17,13 @@ describe('traducción de errores a HTTP', () => {
     });
   });
 
+  it('incluye el código del error cuando lo tiene', () => {
+    expect(mapKnownError(new AppError('Verificá tu email', 403, 'EMAIL_NOT_VERIFIED'))).toEqual({
+      status: 403,
+      body: { error: 'Verificá tu email', code: 'EMAIL_NOT_VERIFIED' }
+    });
+  });
+
   it('una restricción única devuelve 409 y no 500', () => {
     const error = new UniqueConstraintError({ errors: [item('email must be unique', 'email')] });
     const mapped = mapKnownError(error);

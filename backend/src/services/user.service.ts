@@ -86,6 +86,7 @@ export async function getUser(id: number) {
   return { user };
 }
 
+/** El admin crea la cuenta ya verificada: el alta la hizo una persona de confianza. */
 export async function createUser(data: CreateUserBody) {
   await ensureEmailAvailable(data.email);
 
@@ -93,7 +94,8 @@ export async function createUser(data: CreateUserBody) {
     nombre: data.nombre,
     email: data.email,
     password: data.password,
-    rol: data.rol ?? 'usuario'
+    rol: data.rol ?? 'usuario',
+    emailVerificadoAt: new Date()
   });
 
   return { message: 'Usuario creado exitosamente', user };

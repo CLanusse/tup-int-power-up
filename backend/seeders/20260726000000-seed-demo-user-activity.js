@@ -154,6 +154,7 @@ async function upsertDemoUser(queryInterface, transaction) {
         "nombre",
         "email",
         "password",
+        "emailVerificadoAt",
         "createdAt",
         "updatedAt"
       )
@@ -162,12 +163,14 @@ async function upsertDemoUser(queryInterface, transaction) {
         :email,
         :password,
         CURRENT_TIMESTAMP,
+        CURRENT_TIMESTAMP,
         CURRENT_TIMESTAMP
       )
       ON CONFLICT ("email")
       DO UPDATE SET
         "nombre" = EXCLUDED."nombre",
         "password" = EXCLUDED."password",
+        "emailVerificadoAt" = COALESCE("users"."emailVerificadoAt", EXCLUDED."emailVerificadoAt"),
         "updatedAt" = CURRENT_TIMESTAMP;
     `,
     {

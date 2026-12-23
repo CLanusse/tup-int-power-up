@@ -66,3 +66,15 @@ export const changePasswordValidator = [
     .withMessage('La password actual es obligatoria'),
   newPasswordRule('passwordNueva')
 ];
+
+export const emailOnlyValidator = [emailRule()];
+
+export const verifyEmailValidator = [
+  emailRule(),
+  body('codigo')
+    .isString()
+    .withMessage('El código debe ser texto')
+    .trim()
+    .matches(/^\d{6}$/)
+    .withMessage('El código tiene 6 dígitos')
+];

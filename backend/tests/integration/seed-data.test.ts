@@ -54,14 +54,15 @@ async function demoToken() {
 }
 
 describe('datos de demostración', () => {
-  it('carga las 12 cuentas, con dos admin', async () => {
+  it('carga las 12 cuentas, con dos admin y dos sin verificar', async () => {
     await runSeeders();
 
     expect(await count('SELECT COUNT(*) AS total FROM "users"')).toBe(12);
     expect(await count(`SELECT COUNT(*) AS total FROM "users" WHERE "rol" = 'admin'`)).toBe(2);
+    expect(await count('SELECT COUNT(*) AS total FROM "users" WHERE "emailVerificadoAt" IS NULL')).toBe(2);
   });
 
-    it('la demo tiene historial para paginar y planes en tres estados', async () => {
+  it('la demo tiene historial para paginar y planes en tres estados', async () => {
     await runSeeders();
 
     // Entre 33 y 35 según el día de la semana: más de 3 páginas de 10.
@@ -74,7 +75,7 @@ describe('datos de demostración', () => {
       { type: QueryTypes.SELECT }
     );
     expect(rows.map((row) => row.estado).sort()).toEqual(['activo', 'finalizado', 'pausado']);
-  }); 
+  });
 
   it('la demo no ve los recursos privados de Lucía', async () => {
     await runSeeders();

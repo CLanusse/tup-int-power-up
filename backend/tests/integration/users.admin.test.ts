@@ -59,7 +59,7 @@ describe('administración de usuarios', () => {
 });
 
 describe('alta, edición y baja de usuarios', () => {
-  it('el admin crea una cuenta que puede iniciar sesión', async () => {
+  it('el admin crea una cuenta ya verificada que puede iniciar sesión', async () => {
     const admin = await createAdmin();
 
     const response = await api()
@@ -68,7 +68,7 @@ describe('alta, edición y baja de usuarios', () => {
       .send({ nombre: 'Nueva Persona', email: 'Nueva@Test.com', password: 'Clave123!', rol: 'usuario' })
       .expect(201);
 
-    expect(response.body.user).toMatchObject({ email: 'nueva@test.com', rol: 'usuario' });
+    expect(response.body.user).toMatchObject({ email: 'nueva@test.com', rol: 'usuario', verificado: true });
     expect(response.body.user.password).toBeUndefined();
     await api().post('/api/auth/login').send({ email: 'nueva@test.com', password: 'Clave123!' }).expect(200);
   });

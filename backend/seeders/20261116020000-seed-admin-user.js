@@ -46,11 +46,12 @@ module.exports = {
     // Si la cuenta ya existe solo se asegura el rol: no se pisa una contraseña cambiada.
     await queryInterface.sequelize.query(
       `
-        INSERT INTO "users" ("nombre", "email", "password", "rol", "createdAt", "updatedAt")
-        VALUES (:nombre, :email, :password, 'admin', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        INSERT INTO "users" ("nombre", "email", "password", "rol", "emailVerificadoAt", "createdAt", "updatedAt")
+        VALUES (:nombre, :email, :password, 'admin', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         ON CONFLICT ("email")
         DO UPDATE SET
           "rol" = 'admin',
+          "emailVerificadoAt" = COALESCE("users"."emailVerificadoAt", CURRENT_TIMESTAMP),
           "updatedAt" = CURRENT_TIMESTAMP
       `,
       {
