@@ -25,9 +25,14 @@ export function deleteExercise(id) {
   return apiRequest(`/exercises/${id}`, { method: "DELETE" });
 }
 
-export async function getMuscleGroups() {
-  const data = await apiRequest("/muscle-groups");
+export async function getMuscleGroups(params = {}) {
+  const data = await apiRequest(`/muscle-groups${toQueryString(params)}`);
   return data.muscleGroups;
+}
+
+/** Una página del listado: { muscleGroups, pagination }. */
+export function getMuscleGroupPage(params = {}) {
+  return apiRequest(`/muscle-groups${toQueryString(params)}`);
 }
 
 export async function createMuscleGroup(payload) {

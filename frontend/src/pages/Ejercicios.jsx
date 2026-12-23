@@ -115,7 +115,9 @@ function Ejercicios() {
           )}
         </section>
         <MuscleGroupManager
-          groups={catalog.groups}
+          groups={catalog.groupPage.items}
+          pagination={catalog.groupPage.pagination}
+          list={catalog.groupList}
           onCreate={catalog.addGroup}
           onRename={catalog.renameGroup}
           onDelete={catalog.removeGroup}

@@ -6,6 +6,7 @@ import {
   deleteExercise,
   deleteMuscleGroup,
   getExercisePage,
+  getMuscleGroupPage,
   getMuscleGroups,
   updateExercise,
   updateMuscleGroup,
@@ -19,10 +20,13 @@ function byName(a, b) {
 const EMPTY_PAGE = { page: 1, totalPages: 1, total: 0 };
 
 export function useExercises() {
+  // Listado de ejercicios y listado del gestor de grupos: búsqueda, orden y página en el backend.
   const list = useListQuery("nombre:asc");
+  const groupList = useListQuery("nombre:asc", 8);
   const [exercises, setExercises] = useState([]);
   const [pagination, setPagination] = useState(EMPTY_PAGE);
   const [groups, setGroups] = useState([]);
+  const [groupPage, setGroupPage] = useState({ items: [], pagination: EMPTY_PAGE });
   const [loading, setLoading] = useState(true);
   const [difficulty, setDifficultyValue] = useState("");
   const [groupId, setGroupIdValue] = useState("");
@@ -88,6 +92,37 @@ export function useExercises() {
       active = false;
     };
   }, []);
+
+  // Listado paginado del gestor de grupos.
+  useEffect(() => {
+    let active = true;
+    getMuscleGroupPage(groupList.params)
+      .then((data) => {
+        if (active) {
+          setGroupPage({
+            items: data.muscleGroups,
+            pagination: data.pagination || { ...EMPTY_PAGE, total: data.muscleGroups.length },
+          });
+        }
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [groupList.params]);
+
+  // Los cambios de grupos se reflejan en la página visible sin volver a pedirla.
+  function updateGroupPage(update, totalDelta = 0) {
+    setGroupPage((current) => ({
+      items: update(current.items),
+      pagination: {
+        ...current.pagination,
+        total: Math.max(0, current.pagination.total + totalDelta),
+      },
+    }));
+  }
 
   function notify(message) {
     setError("");
@@ -157,6 +192,7 @@ export function useExercises() {
     try {
       const created = await createMuscleGroup(global ? { nombre, global: true } : { nombre });
       setGroups((current) => [...current, created].sort(byName));
+      updateGroupPage((items) => [...items, created], 1);
       notify(`Se creó el grupo ${created.nombre}.`);
       return true;
     } catch (requestError) {
@@ -182,6 +218,7 @@ export function useExercises() {
           ),
         })),
       );
+      updateGroupPage((items) => items.map((item) => (item.id === group.id ? updated : item)));
       notify(`Se renombró el grupo a ${updated.nombre}.`);
       return true;
     } catch (requestError) {
@@ -204,6 +241,7 @@ export function useExercises() {
         })),
       );
       if (String(group.id) === groupId) setGroupId("");
+      updateGroupPage((items) => items.filter((item) => item.id !== group.id), -1);
       notify(`Se eliminó el grupo ${group.nombre}.`);
     } catch (requestError) {
       setSuccess("");
@@ -220,6 +258,8 @@ export function useExercises() {
     setSort: list.setSort,
     filters,
     groups,
+    groupPage,
+    groupList,
     loading,
     search: list.search,
     setSearch: list.setSearch,
