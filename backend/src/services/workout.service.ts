@@ -5,13 +5,15 @@ import {
   deleteWorkout,
   findWorkoutByIdForUser,
   findWorkoutsPageByUser,
-  updateWorkoutForUser
+  updateWorkoutForUser,
+  WORKOUT_SORT
 } from '../repositories/workout.repository';
 import { findWorkoutTemplateById } from '../repositories/workoutTemplate.repository';
 import { CreateWorkoutBody, ListWorkoutsQuery, UpdateWorkoutBody, WorkoutSetInput } from '../types/workout.types';
 import { assertDateOrder, parseOptionalDate } from '../utils/dates';
 import { canReadResource } from '../utils/permissions';
 import { AppError } from '../utils/AppError';
+import { resolveOrder } from '../utils/listQuery';
 import { getUniquePositiveIntegerIds } from '../utils/validateIds';
 
 async function validarEjerciciosDeSeries(
@@ -133,6 +135,8 @@ export async function getWorkouts(userId: number, query: ListWorkoutsQuery = {})
   assertDateOrder(from, to, 'from no puede ser posterior a to');
 
   const { total, workouts } = await findWorkoutsPageByUser(userId, {
+    order: resolveOrder(query, WORKOUT_SORT),
+    q: query.q,
     from,
     to,
     limit,

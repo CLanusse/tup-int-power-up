@@ -1,5 +1,7 @@
-import { Op, OrderItem, WhereOptions } from 'sequelize';
+import { Op, Order, OrderItem, WhereOptions } from 'sequelize';
 import { Exercise, ProgramWeek, ScheduledWorkout, TrainingProgram, Workout, WorkoutSet, WorkoutTemplate, sequelize } from '../models';
+import { buildSearchWhere } from '../utils/search';
+import { SortSpec } from '../utils/listQuery';
 import { CreateWorkoutBody, UpdateWorkoutBody } from '../types/workout.types';
 
 const workoutInclude = [
@@ -27,17 +29,31 @@ const workoutInclude = [
   }
 ];
 
-const workoutHistoryOrder: OrderItem[] = [['timestamp', 'DESC'], ['id', 'DESC']];
+export const WORKOUT_SORT: SortSpec = {
+  fields: {
+    timestamp: (direction) => [['timestamp', direction]],
+    nombre: (direction) => [['nombre', direction], ['timestamp', 'DESC']]
+  },
+  defaultSort: 'timestamp',
+  defaultOrder: 'desc'
+};
 
 export interface WorkoutListFilters {
+  order: Order;
+  q?: string;
   from?: Date;
   to?: Date;
   limit: number;
   offset: number;
 }
 
-function buildListWhere(userId: number, filters: Pick<WorkoutListFilters, 'from' | 'to'>): WhereOptions {
+function buildListWhere(userId: number, filters: Pick<WorkoutListFilters, 'q' | 'from' | 'to'>): WhereOptions {
   const where: WhereOptions = { userId };
+  const search = buildSearchWhere(['Workout.nombre'], filters.q);
+
+  if (search) {
+    Object.assign(where, search);
+  }
 
   if (filters.from || filters.to) {
     Object.assign(where, {
@@ -60,7 +76,7 @@ export async function findWorkoutsPageByUser(userId: number, filters: WorkoutLis
   const { count, rows } = await Workout.findAndCountAll({
     where,
     attributes: ['id'],
-    order: workoutHistoryOrder,
+    order: filters.order,
     limit: filters.limit,
     offset: filters.offset
   });
@@ -71,7 +87,7 @@ export async function findWorkoutsPageByUser(userId: number, filters: WorkoutLis
     : await Workout.findAll({
       where: { id: { [Op.in]: ids } },
       include: workoutInclude,
-      order: [...workoutHistoryOrder, [{ model: WorkoutSet, as: 'series' }, 'id', 'ASC']]
+      order: [...(filters.order as OrderItem[]), [{ model: WorkoutSet, as: 'series' }, 'id', 'ASC']]
     });
 
   return { total: count, workouts };
