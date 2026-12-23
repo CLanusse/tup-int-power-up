@@ -122,6 +122,32 @@ describe('programas de entrenamiento', () => {
 
     expect(response.body.error).toMatch(/rutinas globales/);
   });
+
+  it('borrar un plan conserva los entrenamientos realizados', async () => {
+    const ana = await createUser();
+    const plan = await createPlan(ana);
+    const template = await createTemplate(ana);
+    const week = await api().post('/api/program-weeks').set(bearer(ana.token))
+      .send({ trainingProgramId: plan.id, numeroSemana: 1 }).expect(201);
+    const session = await api().post('/api/scheduled-workouts').set(bearer(ana.token)).send({
+      programWeekId: week.body.programWeek.id,
+      workoutTemplateId: template.id,
+      nombre: 'Día',
+      orden: 1
+    }).expect(201);
+    const exercise = await api().post('/api/exercises').set(bearer(ana.token)).send({ nombre: 'Burpees' }).expect(201);
+    const workout = await api().post('/api/workouts').set(bearer(ana.token)).send({
+      nombre: 'Hecho',
+      scheduledWorkoutId: session.body.scheduledWorkout.id,
+      series: [{ exerciseId: exercise.body.exercise.id, repeticiones: 10, peso: 0 }]
+    }).expect(201);
+
+    await api().delete(`/api/training-programs/${plan.id}`).set(bearer(ana.token)).expect(200);
+
+    const response = await api().get(`/api/workouts/${workout.body.workout.id}`).set(bearer(ana.token)).expect(200);
+    expect(response.body.workout.scheduledWorkoutId).toBeNull();
+    expect(response.body.workout.series).toHaveLength(1);
+  });
 });
 
 describe('edición de semanas y sesiones', () => {
