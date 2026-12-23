@@ -1,6 +1,7 @@
-import { col, fn } from 'sequelize';
+import { Op, col, fn } from 'sequelize';
 import { User, Workout } from '../models';
 import { AuthUser, Role } from '../types/auth.types';
+import { CreateUserBody, UpdateUserBody } from '../types/user.types';
 import { AppError } from '../utils/AppError';
 
 /**
@@ -42,6 +43,16 @@ async function getUserOrFail(id: number) {
   return user;
 }
 
+async function ensureEmailAvailable(email: string, excludeId?: number) {
+  const existing = await User.findOne({
+    where: { email, ...(excludeId ? { id: { [Op.ne]: excludeId } } : {}) }
+  });
+
+  if (existing) {
+    throw new AppError('El email ya esta registrado', 409);
+  }
+}
+
 /** Reglas para quitar el rol de admin: no a uno mismo y siempre queda al menos uno. */
 async function assertCanChangeRole(user: User, rol: Role, currentUser: AuthUser) {
   if (user.rol !== 'admin' || rol === 'admin') {
@@ -68,4 +79,59 @@ export async function updateUserRole(targetUserId: number, rol: Role, currentUse
     message: 'Rol actualizado exitosamente',
     user
   };
+}
+
+export async function getUser(id: number) {
+  const user = await getUserOrFail(id);
+  return { user };
+}
+
+export async function createUser(data: CreateUserBody) {
+  await ensureEmailAvailable(data.email);
+
+  const user = await User.create({
+    nombre: data.nombre,
+    email: data.email,
+    password: data.password,
+    rol: data.rol ?? 'usuario'
+  });
+
+  return { message: 'Usuario creado exitosamente', user };
+}
+
+export async function updateUser(id: number, data: UpdateUserBody, currentUser: AuthUser) {
+  const user = await getUserOrFail(id);
+
+  if (data.email !== undefined && data.email !== user.email) {
+    await ensureEmailAvailable(data.email, id);
+  }
+
+  if (data.rol !== undefined) {
+    await assertCanChangeRole(user, data.rol, currentUser);
+  }
+
+  await user.update({
+    nombre: data.nombre ?? user.nombre,
+    email: data.email ?? user.email,
+    rol: data.rol ?? user.rol
+  });
+
+  return { message: 'Usuario actualizado exitosamente', user };
+}
+
+/** Borra la cuenta y, en cascada, todos sus datos (entrenamientos, rutinas, planes). */
+export async function deleteUser(id: number, currentUser: AuthUser) {
+  if (id === currentUser.id) {
+    throw new AppError('No podés eliminar tu propia cuenta', 400);
+  }
+
+  const user = await getUserOrFail(id);
+
+  if (user.rol === 'admin' && (await User.count({ where: { rol: 'admin' } })) <= 1) {
+    throw new AppError('Debe quedar al menos un administrador', 400);
+  }
+
+  await user.destroy();
+
+  return { message: 'Usuario eliminado exitosamente' };
 }

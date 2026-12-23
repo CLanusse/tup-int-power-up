@@ -1,9 +1,9 @@
 import { Router } from 'express';
-import { index, updateRole } from '../controllers/user.controller';
+import { destroy, index, show, store, update, updateRole } from '../controllers/user.controller';
 import { requireRole, verificarToken } from '../middlewares/auth.middleware';
 import { validateRequest } from '../middlewares/validateRequest.middleware';
 import { idParamValidator } from '../validators/common.validators';
-import { updateUserRoleValidator } from '../validators/user.validators';
+import { createUserValidator, updateUserRoleValidator, updateUserValidator } from '../validators/user.validators';
 
 const router = Router();
 
@@ -11,6 +11,10 @@ const router = Router();
 router.use(verificarToken, requireRole('admin'));
 
 router.get('/', index);
+router.get('/:id', idParamValidator, validateRequest, show);
+router.post('/', createUserValidator, validateRequest, store);
+router.put('/:id', idParamValidator, updateUserValidator, validateRequest, update);
 router.patch('/:id/rol', idParamValidator, updateUserRoleValidator, validateRequest, updateRole);
+router.delete('/:id', idParamValidator, validateRequest, destroy);
 
 export default router;

@@ -3,7 +3,7 @@ import { body } from 'express-validator';
 // gmail_remove_dots: false evita que "nombre.apellido@gmail.com" se guarde sin puntos.
 const normalizeEmailOptions = { gmail_remove_dots: false };
 
-const emailRule = (optional = false) => {
+export const emailRule = (optional = false) => {
   const chain = body('email');
   const base = optional ? chain.optional() : chain;
 
@@ -18,7 +18,7 @@ const emailRule = (optional = false) => {
     .normalizeEmail(normalizeEmailOptions);
 };
 
-const nombreRule = (optional = false) => {
+export const nombreRule = (optional = false) => {
   const chain = body('nombre');
   const base = optional ? chain.optional() : chain;
 
@@ -32,7 +32,7 @@ const nombreRule = (optional = false) => {
     .withMessage('El nombre debe tener entre 2 y 100 caracteres');
 };
 
-const newPasswordRule = (field: string) => body(field)
+export const newPasswordRule = (field: string) => body(field)
   .isString()
   .withMessage('La password debe ser texto')
   .isLength({ min: 6, max: 100 })
