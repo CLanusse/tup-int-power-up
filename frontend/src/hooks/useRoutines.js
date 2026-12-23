@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
+import { useListQuery } from "./useListQuery";
 import { getExercises } from "../services/exerciseService";
 import {
   createRoutine,
   deleteRoutine,
-  getRoutines,
+  getRoutinePage,
   updateRoutine,
 } from "../services/routineService";
 import { createEmptyExerciseLine } from "../utils/exerciseLineUtils";
@@ -14,8 +15,13 @@ import {
   routineToForm,
 } from "../utils/routineUtils";
 
+const EMPTY_PAGE = { page: 1, totalPages: 1, total: 0 };
+
 export function useRoutines() {
+  // Búsqueda (retrasada 300 ms), orden y página se resuelven en el backend.
+  const list = useListQuery("createdAt:desc");
   const [routines, setRoutines] = useState([]);
+  const [pagination, setPagination] = useState(EMPTY_PAGE);
   const [exercises, setExercises] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState(null);
@@ -27,14 +33,29 @@ export function useRoutines() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  // Todos los ejercicios: los usa el formulario de la rutina.
+  useEffect(() => {
+    let active = true;
+    getExercises()
+      .then((exerciseData) => {
+        if (active) setExercises(exerciseData);
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   useEffect(() => {
     let active = true;
 
-    Promise.all([getRoutines(), getExercises()])
-      .then(([routineData, exerciseData]) => {
+    getRoutinePage(list.params)
+      .then((data) => {
         if (!active) return;
-        setRoutines(routineData);
-        setExercises(exerciseData);
+        setRoutines(data.workoutTemplates);
+        setPagination(data.pagination || { ...EMPTY_PAGE, total: data.workoutTemplates.length });
       })
       .catch((requestError) => {
         if (active) setError(requestError.message);
@@ -46,7 +67,7 @@ export function useRoutines() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [list.params]);
 
   function toggleRoutine(routine) {
     setExpandedId((current) => (current === routine.id ? null : routine.id));
@@ -91,6 +112,7 @@ export function useRoutines() {
           ? current.map((item) => (item.id === editingId ? saved : item))
           : [saved, ...current],
       );
+      if (!editingId) setPagination((current) => ({ ...current, total: current.total + 1 }));
       setSuccess(
         editingId
           ? `Se actualizó la rutina ${saved.nombre}.`
@@ -111,6 +133,7 @@ export function useRoutines() {
     try {
       await deleteRoutine(routine.id);
       setRoutines((current) => current.filter((item) => item.id !== routine.id));
+      setPagination((current) => ({ ...current, total: Math.max(0, current.total - 1) }));
       setError("");
       setSuccess(`Se eliminó la rutina ${routine.nombre}.`);
     } catch (requestError) {
@@ -120,6 +143,14 @@ export function useRoutines() {
   }
 
   return {
+    search: list.search,
+    setSearch: list.setSearch,
+    query: list.q,
+    filterParams: list.filterParams,
+    sortValue: list.sortValue,
+    setSort: list.setSort,
+    pagination,
+    setPage: list.setPage,
     routines,
     exercises,
     loading,
