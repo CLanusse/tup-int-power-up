@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { programa } from "../handlers";
@@ -132,7 +132,8 @@ describe("progreso", () => {
 
     expect(await screen.findByText("Piernas, Pecho")).toBeInTheDocument();
     // El ejercicio por defecto es el primero del último entrenamiento (Sentadilla, id 11).
-    expect(pedidos.at(-1)).toBe("11");
+    // El pedido del progreso puede salir después de que se muestre el volumen: hay que esperarlo.
+    await waitFor(() => expect(pedidos.at(-1)).toBe("11"));
     expect(await screen.findByText(/mejor 1RM estimado 116.67 kg/)).toBeInTheDocument();
     expect(screen.getByText(/variación de carga máxima \+10 kg/)).toBeInTheDocument();
   });
