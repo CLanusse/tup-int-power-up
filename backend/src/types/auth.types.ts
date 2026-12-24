@@ -27,6 +27,11 @@ export interface VerifyEmailBody {
   codigo: string;
 }
 
+export interface ResetPasswordBody {
+  token: string;
+  password: string;
+}
+
 export interface ChangePasswordBody {
   passwordActual: string;
   passwordNueva: string;

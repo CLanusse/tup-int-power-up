@@ -41,6 +41,12 @@ export function getCorsOrigins(env: Env = process.env): Array<string | RegExp> {
     );
 }
 
+/** URL pública del frontend: se usa para armar los links que van por correo. */
+export function getFrontendUrl(env: Env = process.env): string {
+  const [first] = (env.FRONTEND_URL || env.CORS_ORIGIN || 'http://localhost:5173').split(',');
+  return first.trim().replace(/\/+$/, '');
+}
+
 export function isTestEnvironment(env: Env = process.env): boolean {
   return env.NODE_ENV === 'test';
 }

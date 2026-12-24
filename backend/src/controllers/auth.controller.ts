@@ -1,10 +1,12 @@
 import { NextFunction, Request, Response } from 'express';
 import {
   changePassword,
+  forgotPassword,
   getProfile,
   loginUser,
   registerUser,
   resendVerification,
+  resetPassword,
   updateProfile,
   verifyEmail
 } from '../services/auth.service';
@@ -70,3 +72,5 @@ function fromBody(handler: BodyHandler) {
 
 export const verificarEmail = fromBody(verifyEmail);
 export const reenviarVerificacion = fromBody(resendVerification);
+export const olvideMiPassword = fromBody(forgotPassword);
+export const restablecerPassword = fromBody(resetPassword);
