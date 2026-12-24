@@ -1,9 +1,17 @@
-import { apiRequest, jsonBody } from "./api";
+import { apiRequest, jsonBody, toQueryString } from "./api";
 
-/** Las rutinas incluyen sus ejercicios planificados en workoutTemplateExercises. */
-export async function getRoutines() {
-  const data = await apiRequest("/workout-templates");
+/**
+ * Las rutinas incluyen sus ejercicios planificados en workoutTemplateExercises.
+ * params: { q } — la búsqueda se resuelve en el backend.
+ */
+export async function getRoutines(params = {}) {
+  const data = await apiRequest(`/workout-templates${toQueryString(params)}`);
   return data.workoutTemplates;
+}
+
+/** Una página del listado: { workoutTemplates, pagination }. */
+export function getRoutinePage(params = {}) {
+  return apiRequest(`/workout-templates${toQueryString(params)}`);
 }
 
 export async function getRoutine(id) {

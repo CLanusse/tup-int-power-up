@@ -1,6 +1,8 @@
 import { Op, Transaction, WhereOptions } from 'sequelize';
 import { Exercise, ScheduledWorkout, WorkoutTemplate, WorkoutTemplateExercise } from '../models';
 import { WorkoutTemplateExerciseCreateData } from './workoutTemplateExercise.repository';
+import { buildSearchWhere } from '../utils/search';
+import { ListQuery, SortSpec, findList, resolveOrder } from '../utils/listQuery';
 
 export interface WorkoutTemplateCreateData {
   nombre: string;
@@ -22,13 +24,30 @@ const exercisesInclude = {
   include: [{ model: Exercise, as: 'exercise' }]
 };
 
-/** Lista las rutinas visibles con los ejercicios en el orden de cada rutina. */
-export function findWorkoutTemplates(userId: number) {
-  return WorkoutTemplate.findAll({
-    where: visibleWhere(userId),
-    include: [exercisesInclude],
-    order: [[{ model: WorkoutTemplateExercise, as: 'workoutTemplateExercises' }, 'orden', 'ASC']]
-  });
+export const WORKOUT_TEMPLATE_SORT: SortSpec = {
+  fields: {
+    nombre: (direction) => [['nombre', direction]],
+    tiempoEstimado: (direction) => [['tiempoEstimado', direction]],
+    createdAt: (direction) => [['createdAt', direction]]
+  },
+  defaultSort: 'createdAt',
+  defaultOrder: 'desc'
+};
+
+/** Rutinas visibles, con búsqueda por nombre (?q=), orden y paginación opcional. */
+export function findWorkoutTemplates(userId: number, q?: string, query: ListQuery = {}) {
+  const search = buildSearchWhere(['WorkoutTemplate.nombre'], q);
+
+  return findList(
+    WorkoutTemplate,
+    {
+      where: search ? { [Op.and]: [visibleWhere(userId), search] } : visibleWhere(userId),
+      include: [exercisesInclude],
+      order: resolveOrder(query, WORKOUT_TEMPLATE_SORT),
+      includeOrder: [[{ model: WorkoutTemplateExercise, as: 'workoutTemplateExercises' }, 'orden', 'ASC']]
+    },
+    query
+  );
 }
 
 /** Busca una rutina visible para el usuario, opcionalmente con sus ejercicios. */

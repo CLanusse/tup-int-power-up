@@ -1,5 +1,5 @@
 import { body } from 'express-validator';
-import { optionalIsoDateQuery, paginationQuery } from './common.validators';
+import { listQueryValidators, optionalIsoDateQuery, searchQueryValidator } from './common.validators';
 
 const optionalPositiveId = (field: string) => body(field)
   .optional({ nullable: true })
@@ -85,7 +85,8 @@ export const updateWorkoutValidator = [
 ];
 
 export const listWorkoutsValidator = [
-  ...paginationQuery,
+  searchQueryValidator,
+  ...listQueryValidators(['timestamp', 'nombre']),
   optionalIsoDateQuery('from'),
   optionalIsoDateQuery('to')
 ];

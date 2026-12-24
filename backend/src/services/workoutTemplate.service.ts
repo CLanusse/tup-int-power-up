@@ -2,6 +2,7 @@ import { sequelize } from '../models';
 import { AuthUser } from '../types/auth.types';
 import { WorkoutTemplateExerciseInput, WorkoutTemplateRequestBody } from '../types/workoutTemplate.types';
 import { AppError } from '../utils/AppError';
+import { ListQuery } from '../utils/listQuery';
 import { assertCanModify, isGlobalResource, resolveOwnerId } from '../utils/permissions';
 import { findVisibleExercisesByIds } from '../repositories/exercise.repository';
 import {
@@ -72,9 +73,9 @@ async function findWithExercises(id: number, user: AuthUser) {
   return findWorkoutTemplateById(id, user.id, { withExercises: true });
 }
 
-export async function listWorkoutTemplates(user: AuthUser) {
-  const workoutTemplates = await findWorkoutTemplates(user.id);
-  return { workoutTemplates };
+export async function listWorkoutTemplates(user: AuthUser, q?: string, query: ListQuery = {}) {
+  const { rows: workoutTemplates, pagination } = await findWorkoutTemplates(user.id, q, query);
+  return pagination ? { workoutTemplates, pagination } : { workoutTemplates };
 }
 
 export async function getWorkoutTemplateById(id: number, user: AuthUser) {

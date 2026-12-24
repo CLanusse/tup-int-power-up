@@ -10,14 +10,12 @@ function listaEjercicios() {
 }
 
 describe("catálogo de ejercicios", () => {
-  it("lista los ejercicios y filtra por búsqueda", async () => {
-    const { user } = renderizarApp("/ejercicios");
+  // La búsqueda y los filtros se prueban en busqueda-exportacion.test.jsx: los resuelve el backend.
+  it("lista los ejercicios del catálogo", async () => {
+    renderizarApp("/ejercicios");
 
-    expect(await screen.findByText("3 de 3 ejercicios")).toBeInTheDocument();
-    await user.type(screen.getByPlaceholderText("Buscar ejercicio"), "sentad");
-
-    expect(within(listaEjercicios()).getAllByRole("listitem")).toHaveLength(1);
-    expect(screen.getByText("1 de 3 ejercicios")).toBeInTheDocument();
+    expect(await screen.findByText("3 ejercicios")).toBeInTheDocument();
+    expect(within(listaEjercicios()).getAllByRole("listitem")).toHaveLength(3);
   });
 
   it("un usuario solo puede editar sus ejercicios, no los globales", async () => {

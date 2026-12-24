@@ -25,6 +25,9 @@ export interface UpdateWorkoutBody {
 }
 
 export interface ListWorkoutsQuery {
+  q?: string;
+  sort?: string;
+  order?: string;
   page?: number;
   limit?: number;
   from?: string;

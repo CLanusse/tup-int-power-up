@@ -1,6 +1,7 @@
 import { AuthUser } from '../types/auth.types';
 import { MuscleGroupRequestBody } from '../types/muscleGroup.types';
 import { AppError } from '../utils/AppError';
+import { ListQuery } from '../utils/listQuery';
 import { assertCanModify, isGlobalResource, resolveOwnerId } from '../utils/permissions';
 import {
   createMuscleGroup as createMuscleGroupRepo,
@@ -40,9 +41,9 @@ async function getVisibleMuscleGroup(id: number, user: AuthUser) {
   return muscleGroup;
 }
 
-export async function listMuscleGroups(user: AuthUser) {
-  const muscleGroups = await findMuscleGroups(user.id);
-  return { muscleGroups };
+export async function listMuscleGroups(user: AuthUser, query: ListQuery & { q?: string } = {}) {
+  const { rows: muscleGroups, pagination } = await findMuscleGroups(user.id, query);
+  return pagination ? { muscleGroups, pagination } : { muscleGroups };
 }
 
 export async function getMuscleGroupById(id: number, user: AuthUser) {
