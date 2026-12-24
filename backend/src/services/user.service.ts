@@ -1,8 +1,10 @@
-import { Op, col, fn } from 'sequelize';
+import { Op, WhereOptions, col, fn, literal } from 'sequelize';
 import { User, Workout } from '../models';
 import { AuthUser, Role } from '../types/auth.types';
-import { CreateUserBody, UpdateUserBody } from '../types/user.types';
+import { CreateUserBody, ListUsersQuery, UpdateUserBody } from '../types/user.types';
 import { AppError } from '../utils/AppError';
+import { buildSearchWhere } from '../utils/search';
+import { SortSpec, buildPagination, isPaginated, resolveOrder, resolvePage } from '../utils/listQuery';
 
 /**
  * Administración de cuentas (solo admin).
@@ -17,20 +19,52 @@ function serialize(user: User) {
   };
 }
 
-/** Todas las cuentas, de la más antigua a la más reciente. */
-export async function listUsers() {
+export const USER_SORT: SortSpec = {
+  fields: {
+    nombre: (direction) => [['nombre', direction]],
+    email: (direction) => [['email', direction]],
+    rol: (direction) => [['rol', direction], ['nombre', 'ASC']],
+    createdAt: (direction) => [['createdAt', direction]],
+    workoutCount: (direction) => [[literal('"workoutCount"'), direction]]
+  },
+  defaultSort: 'createdAt',
+  defaultOrder: 'asc'
+};
+
+/**
+ * Listado con búsqueda por nombre o email (sin acentos), filtro por rol, orden y
+ * paginación (?page=&limit=). Sin page ni limit devuelve todas las cuentas.
+ */
+export async function listUsers(query: ListUsersQuery = {}) {
+  const search = buildSearchWhere(['User.nombre', 'User.email'], query.q);
+  const filters: WhereOptions[] = [];
+
+  if (search) filters.push(search);
+  if (query.rol) filters.push({ rol: query.rol });
+
+  const where = filters.length ? { [Op.and]: filters } : undefined;
+  const paginated = isPaginated(query);
+  const { page, limit, offset } = resolvePage(query);
+
   const users = await User.findAll({
+    where,
     attributes: {
       exclude: ['password'],
       include: [[fn('COUNT', col('workouts.id')), 'workoutCount']]
     },
     include: [{ model: Workout, as: 'workouts', attributes: [] }],
     group: ['User.id'],
-    order: [['createdAt', 'ASC']],
-    subQuery: false
+    order: resolveOrder(query, USER_SORT),
+    subQuery: false,
+    ...(paginated ? { limit, offset } : {})
   });
 
-  return { users: users.map(serialize) };
+  if (!paginated) {
+    return { users: users.map(serialize) };
+  }
+
+  const total = await User.count({ where });
+  return { users: users.map(serialize), pagination: buildPagination(total, page, limit) };
 }
 
 async function getUserOrFail(id: number) {
@@ -68,17 +102,6 @@ async function assertCanChangeRole(user: User, rol: Role, currentUser: AuthUser)
   if (adminCount <= 1) {
     throw new AppError('Debe quedar al menos un administrador', 400);
   }
-}
-
-export async function updateUserRole(targetUserId: number, rol: Role, currentUser: AuthUser) {
-  const user = await getUserOrFail(targetUserId);
-  await assertCanChangeRole(user, rol, currentUser);
-  await user.update({ rol });
-
-  return {
-    message: 'Rol actualizado exitosamente',
-    user
-  };
 }
 
 export async function getUser(id: number) {
@@ -119,6 +142,17 @@ export async function updateUser(id: number, data: UpdateUserBody, currentUser: 
   });
 
   return { message: 'Usuario actualizado exitosamente', user };
+}
+
+export async function updateUserRole(targetUserId: number, rol: Role, currentUser: AuthUser) {
+  const user = await getUserOrFail(targetUserId);
+  await assertCanChangeRole(user, rol, currentUser);
+  await user.update({ rol });
+
+  return {
+    message: 'Rol actualizado exitosamente',
+    user
+  };
 }
 
 /** Borra la cuenta y, en cascada, todos sus datos (entrenamientos, rutinas, planes). */
