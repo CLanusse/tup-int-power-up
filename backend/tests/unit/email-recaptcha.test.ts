@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getEmailTransport, sendEmail, verificationEmail } from '../../src/services/email.service';
+import { getEmailTransport, passwordResetEmail, sendEmail, verificationEmail } from '../../src/services/email.service';
 import { isRecaptchaEnabled, verificarRecaptcha } from '../../src/middlewares/recaptcha.middleware';
-import { generateNumericCode, hashToken } from '../../src/services/userToken.service';
+import { generateLinkToken, generateNumericCode, hashToken } from '../../src/services/userToken.service';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -38,16 +38,20 @@ describe('transporte de correo', () => {
     ).rejects.toThrow(/RESEND_API_KEY/);
   });
 
-  it('la plantilla incluye el código', () => {
+  it('las plantillas incluyen el código y el link', () => {
     expect(verificationEmail('a@test.com', 'Ana', '042931', 15).text).toContain('042931');
+    expect(passwordResetEmail('a@test.com', 'Ana', 'https://x/restablecer?token=abc', 30).html).toContain(
+      'https://x/restablecer?token=abc'
+    );
   });
 });
 
 describe('códigos y tokens', () => {
-  it('el código tiene siempre 6 dígitos y se guarda hasheado', () => {
+  it('el código tiene siempre 6 dígitos y el token 64 caracteres hexadecimales', () => {
     for (let i = 0; i < 50; i += 1) {
       expect(generateNumericCode()).toMatch(/^\d{6}$/);
     }
+    expect(generateLinkToken()).toMatch(/^[a-f0-9]{64}$/);
     expect(hashToken('123456')).toHaveLength(64);
   });
 });

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { DEMO, login } from "./helpers";
+import { ADMIN, DEMO, login } from "./helpers";
 
 /**
  * Búsquedas resueltas en la base y exportación, sobre los datos de demostración
@@ -42,6 +42,24 @@ test("Ejercicios: busca sin acentos, respeta la privacidad y exporta lo filtrado
   const pdf = await exportar(page, "Exportar todo en PDF");
   expect(pdf.name).toMatch(/\.pdf$/);
   expect(pdf.text.startsWith("%PDF")).toBe(true);
+});
+
+test("Usuarios: el admin busca, filtra por rol y exporta", async ({ page }) => {
+  await login(page, ADMIN);
+  await page.getByRole("link", { name: "Usuarios" }).click();
+  await expect(page.getByText(/^1\d cuentas$/)).toBeVisible();
+
+  await page.getByLabel("Buscar usuario").fill("gomez");
+  await expect(page.getByText("1 cuentas")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Martín Gómez", exact: true })).toBeVisible();
+
+  await page.getByLabel("Buscar usuario").fill("");
+  await page.getByLabel("Filtrar rol").selectOption("admin");
+  await expect(page.getByText("2 cuentas")).toBeVisible();
+
+  const csv = await exportar(page, "Exportar resultados en CSV");
+  expect(csv.text.split("\r\n").filter(Boolean)).toHaveLength(3);
+  expect(csv.text).toContain("coordinacion@example.com");
 });
 
 test("Historial: la búsqueda va a la base y la exportación trae todas las páginas", async ({

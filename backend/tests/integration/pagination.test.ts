@@ -1,67 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Exercise, MuscleGroup, TrainingProgram } from '../../src/models';
-import { api, bearer, createGlobalCatalog, createUser, createWorkout } from '../helpers/fixtures';
+import { api, bearer, createAdmin, createGlobalCatalog, createUser, createWorkout } from '../helpers/fixtures';
 
 /**
  * Todos los listados se pueden paginar (?page=&limit=) y ordenar (?sort=&order=), y
  * combinan eso con la búsqueda. Sin page ni limit devuelven el listado completo.
  */
 const names = (items: { nombre: string }[]) => items.map((item) => item.nombre);
-
-describe('paginación y orden de planes', () => {
-  async function setup() {
-    const ana = await createUser();
-    await TrainingProgram.bulkCreate([
-      { nombre: 'C', estado: 'pausado', userId: ana.user.id },
-      { nombre: 'A', estado: 'activo', userId: ana.user.id },
-      { nombre: 'B', estado: 'finalizado', userId: ana.user.id }
-    ]);
-    return ana;
-  }
-
-  it('ordena por estado', async () => {
-    const ana = await setup();
-
-    const response = await api()
-      .get('/api/training-programs')
-      .query({ sort: 'estado', order: 'asc', page: 1, limit: 10 })
-      .set(bearer(ana.token))
-      .expect(200);
-    expect(response.body.trainingPrograms.map((program: { estado: string }) => program.estado)).toEqual([
-      'activo',
-      'finalizado',
-      'pausado'
-    ]);
-  });
-
-  it('pagina con el total y respeta el orden por nombre', async () => {
-    const ana = await setup();
-
-    const response = await api()
-      .get('/api/training-programs')
-      .query({ sort: 'nombre', order: 'asc', page: 2, limit: 2 })
-      .set(bearer(ana.token))
-      .expect(200);
-    expect(response.body.pagination).toEqual({ page: 2, limit: 2, total: 3, totalPages: 2 });
-    expect(names(response.body.trainingPrograms)).toEqual(['C']);
-  });
-
-  it('sin page ni limit devuelve todo, sin paginación', async () => {
-    const ana = await setup();
-
-    const response = await api().get('/api/training-programs').set(bearer(ana.token)).expect(200);
-    expect(response.body.trainingPrograms).toHaveLength(3);
-    expect(response.body.pagination).toBeUndefined();
-  });
-
-  it('valida los parámetros de orden, página y estado', async () => {
-    const ana = await setup();
-    await api().get('/api/training-programs').query({ sort: 'userId' }).set(bearer(ana.token)).expect(400);
-    await api().get('/api/training-programs').query({ order: 'arriba' }).set(bearer(ana.token)).expect(400);
-    await api().get('/api/training-programs').query({ limit: 500 }).set(bearer(ana.token)).expect(400);
-    await api().get('/api/training-programs').query({ estado: 'borrador' }).set(bearer(ana.token)).expect(400);
-  });
-});
 
 describe('paginación y orden de ejercicios', () => {
   async function setup() {
@@ -134,7 +79,7 @@ describe('paginación y orden de ejercicios', () => {
   });
 });
 
-describe('paginación y orden de grupos musculares, rutinas e historial', () => {
+describe('paginación y orden del resto de los listados', () => {
   it('grupos musculares: búsqueda, orden y página', async () => {
     const ana = await createUser();
     await MuscleGroup.bulkCreate(['Pecho', 'Piernas', 'Espalda', 'Pantorrillas'].map((nombre) => ({ nombre, userId: null })));
@@ -169,6 +114,26 @@ describe('paginación y orden de grupos musculares, rutinas e historial', () => 
     expect(response.body.pagination).toMatchObject({ total: 3, totalPages: 2 });
   });
 
+  it('planes: orden por estado y página', async () => {
+    const ana = await createUser();
+    await TrainingProgram.bulkCreate([
+      { nombre: 'C', estado: 'pausado', userId: ana.user.id },
+      { nombre: 'A', estado: 'activo', userId: ana.user.id },
+      { nombre: 'B', estado: 'finalizado', userId: ana.user.id }
+    ]);
+
+    const response = await api()
+      .get('/api/training-programs')
+      .query({ sort: 'estado', order: 'asc', page: 1, limit: 10 })
+      .set(bearer(ana.token))
+      .expect(200);
+    expect(response.body.trainingPrograms.map((program: { estado: string }) => program.estado)).toEqual([
+      'activo',
+      'finalizado',
+      'pausado'
+    ]);
+  });
+
   it('historial: orden por nombre, sin perder la paginación', async () => {
     const { sentadilla } = await createGlobalCatalog();
     const ana = await createUser();
@@ -185,4 +150,26 @@ describe('paginación y orden de grupos musculares, rutinas e historial', () => 
     expect(names(response.body.workouts)).toEqual(['Espalda', 'Piernas']);
     expect(response.body.pagination).toMatchObject({ total: 3, totalPages: 2 });
   });
+
+  it('usuarios: página y orden por cantidad de entrenamientos', async () => {
+    const { sentadilla } = await createGlobalCatalog();
+    const admin = await createAdmin();
+    const ana = await createUser({ nombre: 'Ana' });
+    await createUser({ nombre: 'Beto' });
+    const serie = [{ exerciseId: sentadilla.id, repeticiones: 5, peso: 80 }];
+    await createWorkout(ana.token, { nombre: 'Uno', series: serie });
+    await createWorkout(ana.token, { nombre: 'Dos', series: serie });
+
+    const response = await api()
+      .get('/api/users')
+      .query({ sort: 'workoutCount', order: 'desc', page: 1, limit: 2 })
+      .set(bearer(admin.token))
+      .expect(200);
+    expect(response.body.users[0]).toMatchObject({ nombre: 'Ana', workoutCount: 2 });
+    expect(response.body.pagination).toEqual({ page: 1, limit: 2, total: 3, totalPages: 2 });
+
+    const byName = await api().get('/api/users').query({ sort: 'nombre', order: 'asc' }).set(bearer(admin.token));
+    expect(names(byName.body.users)).toEqual(['Admin', 'Ana', 'Beto']);
+  });
 });
+

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { admin, usuario } from "../handlers";
@@ -127,6 +127,95 @@ describe("acceso", () => {
     await user.click(screen.getByRole("button", { name: "Verificar" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("El código es incorrecto");
+  });
+
+  it("recuperar la contraseña envía el link y el link permite elegir una nueva", async () => {
+    let pedido;
+    let restablecer;
+    server.use(
+      http.post("*/api/auth/forgot-password", async ({ request }) => {
+        pedido = await request.json();
+        return HttpResponse.json({
+          message:
+            "Si el email está registrado, te enviamos un link para restablecer la contraseña",
+        });
+      }),
+      http.post("*/api/auth/reset-password", async ({ request }) => {
+        restablecer = await request.json();
+        return HttpResponse.json({ message: "Contraseña actualizada. Ya podés iniciar sesión." });
+      }),
+    );
+    const { user } = renderizarApp("/", { user: null });
+
+    await user.click(await screen.findByRole("link", { name: "¿Olvidaste tu contraseña?" }));
+    await user.type(screen.getByLabelText("Correo electrónico"), "ana@test.com");
+    await user.click(screen.getByRole("button", { name: "Enviar link" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("te enviamos un link");
+    expect(pedido).toEqual({ email: "ana@test.com" });
+
+    cleanup();
+    const segunda = renderizarApp(`/restablecer?token=${"a".repeat(64)}`, { user: null });
+    await segunda.user.type(await screen.findByLabelText("Contraseña nueva"), "Nueva123!");
+    await segunda.user.type(screen.getByLabelText("Confirmar contraseña"), "Nueva123!");
+    await segunda.user.click(screen.getByRole("button", { name: "Guardar contraseña" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Contraseña actualizada");
+    expect(restablecer).toEqual({ token: "a".repeat(64), password: "Nueva123!" });
+  });
+
+  it("un link de recuperación vencido muestra el error", async () => {
+    server.use(
+      http.post("*/api/auth/reset-password", () =>
+        HttpResponse.json(
+          {
+            error: "El link para restablecer la contraseña venció o ya se usó",
+            code: "TOKEN_INVALID",
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    const { user } = renderizarApp(`/restablecer?token=${"b".repeat(64)}`, { user: null });
+
+    await user.type(await screen.findByLabelText("Contraseña nueva"), "Nueva123!");
+    await user.type(screen.getByLabelText("Confirmar contraseña"), "Nueva123!");
+    await user.click(screen.getByRole("button", { name: "Guardar contraseña" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("venció o ya se usó");
+  });
+
+  it("valida que las contraseñas coincidan al registrarse", async () => {
+    const { user } = renderizarApp("/", { user: null });
+
+    await user.click(await screen.findByRole("button", { name: "Registrarse" }));
+    await user.type(screen.getByPlaceholderText("Nombre"), "Ana");
+    await user.type(screen.getByPlaceholderText("Correo electrónico"), "ana@test.com");
+    await user.type(screen.getByPlaceholderText("Contraseña"), "Clave123!");
+    await user.type(screen.getByPlaceholderText("Confirmar contraseña"), "Otra123!");
+    await user.click(screen.getAllByRole("button", { name: "Registrarse" }).at(-1));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Las contraseñas no coinciden");
+  });
+
+  it("cerrar sesión limpia los datos y vuelve al login", async () => {
+    const { user } = renderizarApp("/cuenta");
+
+    await user.click(await screen.findByRole("button", { name: /Cerrar sesión/ }));
+
+    expect(await screen.findByText("Tu entrenamiento, medido de verdad.")).toBeInTheDocument();
+    expect(localStorage.getItem("token")).toBeNull();
+  });
+
+  it("si el token venció, la app vuelve al login", async () => {
+    server.use(
+      http.get("*/api/auth/perfil", () =>
+        HttpResponse.json({ error: "Token invalido" }, { status: 401 }),
+      ),
+    );
+    renderizarApp("/cuenta");
+
+    expect(await screen.findByText("Tu entrenamiento, medido de verdad.")).toBeInTheDocument();
   });
 });
 

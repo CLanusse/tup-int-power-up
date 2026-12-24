@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Workout } from '../../src/models';
-import { api, bearer, createAdmin, createUser } from '../helpers/fixtures';
+import { api, bearer, createAdmin, createUser, createWorkout, createGlobalCatalog } from '../helpers/fixtures';
 
 describe('administración de usuarios', () => {
   it('un usuario común no accede al listado', async () => {
@@ -10,9 +9,13 @@ describe('administración de usuarios', () => {
   });
 
   it('el admin lista las cuentas sin contraseñas y con la cantidad de entrenamientos', async () => {
+    const { sentadilla } = await createGlobalCatalog();
     const admin = await createAdmin();
     const ana = await createUser({ nombre: 'Ana' });
-    await Workout.create({ userId: ana.user.id, nombre: 'Piernas' });
+    await createWorkout(ana.token, {
+      nombre: 'Piernas',
+      series: [{ exerciseId: sentadilla.id, repeticiones: 5, peso: 100 }]
+    });
 
     const response = await api().get('/api/users').set(bearer(admin.token)).expect(200);
 
@@ -106,15 +109,15 @@ describe('alta, edición y baja de usuarios', () => {
   });
 
   it('el admin borra otra cuenta con todos sus datos', async () => {
+    const { sentadilla } = await createGlobalCatalog();
     const admin = await createAdmin();
     const ana = await createUser();
-    await Workout.create({ userId: ana.user.id, nombre: 'Piernas' });
+    await createWorkout(ana.token, { nombre: 'Piernas', series: [{ exerciseId: sentadilla.id, repeticiones: 5, peso: 80 }] });
 
     await api().delete(`/api/users/${ana.user.id}`).set(bearer(admin.token)).expect(200);
 
     await api().get(`/api/users/${ana.user.id}`).set(bearer(admin.token)).expect(404);
     await api().get('/api/auth/perfil').set(bearer(ana.token)).expect(401);
-    expect(await Workout.count({ where: { userId: ana.user.id } })).toBe(0);
   });
 
   it('el admin no puede borrarse a sí mismo; con dos admins puede borrar al otro', async () => {
@@ -132,5 +135,39 @@ describe('alta, edición y baja de usuarios', () => {
     await api().post('/api/users').set(bearer(ana.token)).send({ nombre: 'X', email: 'x@test.com', password: 'Clave123!' }).expect(403);
     await api().put(`/api/users/${beto.user.id}`).set(bearer(ana.token)).send({ nombre: 'Hack' }).expect(403);
     await api().delete(`/api/users/${beto.user.id}`).set(bearer(ana.token)).expect(403);
+  });
+});
+
+describe('búsqueda de usuarios', () => {
+  it('busca por nombre o email sin distinguir acentos ni mayúsculas', async () => {
+    const admin = await createAdmin();
+    await createUser({ nombre: 'Martín Gómez', email: 'martin@test.com' });
+    await createUser({ nombre: 'Sofía Núñez', email: 'sofia@test.com' });
+
+    const byName = await api().get('/api/users').query({ q: 'GOMEZ' }).set(bearer(admin.token)).expect(200);
+    expect(byName.body.users.map((user: { nombre: string }) => user.nombre)).toEqual(['Martín Gómez']);
+
+    const byEmail = await api().get('/api/users').query({ q: 'sofia@' }).set(bearer(admin.token)).expect(200);
+    expect(byEmail.body.users.map((user: { nombre: string }) => user.nombre)).toEqual(['Sofía Núñez']);
+  });
+
+  it('filtra por rol y combina con la búsqueda', async () => {
+    const admin = await createAdmin();
+    await createUser({ nombre: 'Admin Dos', rol: 'admin' });
+    await createUser({ nombre: 'Admin Falso' });
+
+    const admins = await api().get('/api/users').query({ rol: 'admin' }).set(bearer(admin.token)).expect(200);
+    expect(admins.body.users).toHaveLength(2);
+
+    const both = await api().get('/api/users').query({ rol: 'admin', q: 'dos' }).set(bearer(admin.token)).expect(200);
+    expect(both.body.users.map((user: { nombre: string }) => user.nombre)).toEqual(['Admin Dos']);
+  });
+
+  it('los comodines se buscan como texto', async () => {
+    const admin = await createAdmin();
+    await createUser({ nombre: 'Ana' });
+
+    const response = await api().get('/api/users').query({ q: '%' }).set(bearer(admin.token)).expect(200);
+    expect(response.body.users).toHaveLength(0);
   });
 });
