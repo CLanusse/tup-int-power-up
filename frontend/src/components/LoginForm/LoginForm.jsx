@@ -3,6 +3,7 @@ import { useAuth } from "../../context/useAuth";
 import { RECAPTCHA_MISSING, useRecaptcha } from "../../hooks/useRecaptcha";
 import Recaptcha from "../Recaptcha/Recaptcha";
 import "./loginform.css";
+import { Link } from "react-router-dom";
 
 function LoginForm({ onLoginSuccess, onNeedsVerification }) {
   const { login } = useAuth();
@@ -67,6 +68,10 @@ function LoginForm({ onLoginSuccess, onNeedsVerification }) {
       <button className="login-btn" type="submit" disabled={submitting}>
         {submitting ? "Ingresando..." : "Iniciar sesión"}
       </button>
+
+      <Link className="auth-link" to="/recuperar">
+        ¿Olvidaste tu contraseña?
+      </Link>
     </form>
   );
 }

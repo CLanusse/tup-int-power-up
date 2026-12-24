@@ -22,3 +22,11 @@ export function verifyEmail(email, codigo) {
 export function resendVerification(email) {
   return post("/auth/resend-verification", { email });
 }
+
+export function forgotPassword(email, recaptchaToken) {
+  return post("/auth/forgot-password", { email, recaptchaToken });
+}
+
+export function resetPassword(token, password) {
+  return post("/auth/reset-password", { token, password });
+}
