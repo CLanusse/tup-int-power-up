@@ -1,8 +1,8 @@
 {
   "info": {
-    "_postman_id": "200d0a9f-0ab0-5799-b12f-8908f1bce94a",
+    "_postman_id": "9a862301-b6cb-5ebd-a4c4-02700d0828ba",
     "name": "PowerUp API",
-    "description": "Contrato de la API REST de PowerUp (Trabajo Final Integrador, TUP, Grupo 8).\n\n**Entrega 1.** La API está simulada en el navegador con MSW (Mock Service Worker): sus respuestas solo las recibe la aplicación web, así que esta colección todavía no se puede ejecutar. Documenta el contrato que implementa el prototipo (rutas, cuerpos y códigos de estado), verificado con tests automatizados en `frontend/src/mocks/mockApi.test.js`. Se ejecutará contra el backend real (Node.js, Express y PostgreSQL) en la entrega 2, cambiando la variable `baseUrl`.\n\n**Uso**\n1. Ajustar `baseUrl` (por defecto `http://localhost:3001/api`).\n2. Ejecutar *Auth → Login (demo)* o *Login (admin)*: el token se guarda en la variable `token` y se envía como `Authorization: Bearer <token>` en el resto de los requests.\n3. El *Login (admin)* va último en *Auth*, así el resto de la colección se ejecuta como admin y se puede correr completa con el Runner. Las bajas están en la carpeta *Eliminación*, al final.\n4. Los requests de creación guardan el id del recurso creado en su variable (`exerciseId`, `workoutTemplateId`, etc.), así se pueden encadenar.\n\n**Cuentas de prueba:** `demo@powerup.com` / `Demo1234!` y `admin@powerup.com` / `Admin1234!`.\n\n**Errores:** `{ error, details: [{ field, message }] }`. 400 datos inválidos · 401 sin token o token vencido · 403 sin permiso · 404 inexistente o personal de otro usuario · 409 conflicto.\n\n**Recursos globales:** un admin los crea enviando `\"global\": true` en el POST de grupos musculares, ejercicios, rutinas y planes.",
+    "description": "Contrato de la API REST de PowerUp (Trabajo Final Integrador, TUP, Grupo 8).\n\n**Uso**\n1. Elegir el environment *PowerUp local* o *PowerUp producción* (o ajustar `baseUrl`, por defecto `http://localhost:3001/api`).\n2. Ejecutar *Auth → Login (demo)* o *Login (admin)*: el token se guarda en `token` y se envía como `Authorization: Bearer <token>`.\n3. *Login (admin)* va último en *Auth*: el resto de la colección corre como admin y se puede ejecutar completa con el Runner. Las bajas están al final, en *Eliminación*.\n4. Los requests de creación guardan el id del recurso creado (`exerciseId`, `managedUserId`, etc.) para encadenarlos.\n\n**Correo y reCAPTCHA.** *Verificar email* y *Restablecer contraseña* necesitan el código o el token que llegan por correo (en local se imprimen en la consola del backend). En producción, `register`, `login` y `forgot-password` exigen un `recaptchaToken` válido: se prueban desde la aplicación web.\n\n**Cuentas de prueba:** ver `docs/datos-de-prueba.md`. Demo `demo@powerup.com` / `Demo1234!`, admin `admin@powerup.com` / `Admin1234!` (en local), demás cuentas `*@example.com` / `Powerup1234!`.\n\n**Listados:** aceptan `q` (sin distinguir mayúsculas ni acentos), sus filtros propios, `sort` y `order`, y se paginan con `page` y `limit` (la respuesta incluye `pagination`). Sin `page` ni `limit` devuelven todos los registros. Todo se resuelve en la base.\n\n**Errores:** `{ error, code?, details?: [{ field, message }] }`. 400 datos inválidos · 401 sin token o vencido · 403 sin permiso o cuenta sin verificar (`EMAIL_NOT_VERIFIED`) · 404 inexistente o personal de otro usuario · 409 conflicto · 429 demasiados intentos.\n\n**Recursos globales:** un admin los crea enviando `\"global\": true` en el POST de grupos musculares, ejercicios, rutinas y planes.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -27,8 +27,12 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/health",
-              "host": ["{{baseUrl}}"],
-              "path": ["health"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
             },
             "description": "Responde 200 si la API está disponible.",
             "auth": {
@@ -40,7 +44,7 @@
     },
     {
       "name": "Auth",
-      "description": "Registro, login y cuenta del usuario. El login y el registro guardan el token en la variable `token`.",
+      "description": "Acceso y cuenta. El login y la verificación guardan el token en la variable `token`. `register`, `login` y `forgot-password` reciben `recaptchaToken`: en local, sin `RECAPTCHA_SECRET_KEY`, no se exige.",
       "item": [
         {
           "name": "Registrar usuario",
@@ -54,13 +58,53 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/register",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "register"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
             },
-            "description": "Crea una cuenta con rol `usuario` (el rol nunca se toma del body). Responde 201 con `{ message, user, token }` y guarda su id en `userId`. 409 si el email ya existe.",
+            "description": "Crea la cuenta **sin verificar** (rol `usuario`) y envía un código de 6 dígitos por correo (en local se imprime en la consola del backend). Responde 201 con `{ message, email, requiereVerificacion }`, sin token. 409 si el email ya existe.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"Ana Pérez\",\n  \"email\": \"ana@ejemplo.com\",\n  \"password\": \"Ana12345!\"\n}",
+              "raw": "{\n  \"nombre\": \"Ana Pérez\",\n  \"email\": \"ana.{{$timestamp}}@example.com\",\n  \"password\": \"Ana12345!\",\n  \"recaptchaToken\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Verificar email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/verify-email",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "verify-email"
+              ]
+            },
+            "description": "Confirma el código que llegó por correo (completar `codigo`). Si es correcto verifica la cuenta y devuelve `{ user, token }`. 400 si es incorrecto, venció (15 minutos) o se superaron 5 intentos.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ana@example.com\",\n  \"codigo\": \"123456\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -77,13 +121,118 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (pm.response.code === 201) {",
-                  "  pm.collectionVariables.set(\"userId\", pm.response.json().user.id);",
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"token\", pm.response.json().token);",
                   "}"
                 ]
               }
             }
           ]
+        },
+        {
+          "name": "Reenviar código",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/resend-verification",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "resend-verification"
+              ]
+            },
+            "description": "Envía un código nuevo e invalida el anterior (hay que esperar 1 minuto entre envíos). Responde siempre 200, exista o no la cuenta.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"agustin.benitez@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Olvidé mi contraseña",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/forgot-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "description": "Envía un link `FRONTEND_URL/restablecer?token=…` (vence a los 30 minutos, sirve una vez). Responde siempre 200, exista o no la cuenta.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"demo@powerup.com\",\n  \"recaptchaToken\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Restablecer contraseña",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "reset-password"
+              ]
+            },
+            "description": "Cambia la contraseña con el token del link (completar `token`). 400 con `code: TOKEN_INVALID` si venció o ya se usó.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"pegar-el-token-del-link\",\n  \"password\": \"Nueva1234!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
         },
         {
           "name": "Login (demo)",
@@ -97,13 +246,18 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
             },
-            "description": "Inicia sesión con la cuenta demo. Responde `{ message, user, token }`. 401 si las credenciales son incorrectas.",
+            "description": "Inicia sesión con la cuenta demo. Responde `{ message, user, token }`. 401 si las credenciales son incorrectas; 403 con `code: EMAIL_NOT_VERIFIED` si la cuenta no está verificada.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"demo@powerup.com\",\n  \"password\": \"Demo1234!\"\n}",
+              "raw": "{\n  \"email\": \"demo@powerup.com\",\n  \"password\": \"Demo1234!\",\n  \"recaptchaToken\": \"\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -135,10 +289,15 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/auth/perfil",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "perfil"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "perfil"
+              ]
             },
-            "description": "Datos del usuario autenticado: `{ user }`."
+            "description": "Datos del usuario autenticado: `{ user }` (incluye `verificado`)."
           }
         },
         {
@@ -153,8 +312,13 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/perfil",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "perfil"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "perfil"
+              ]
             },
             "description": "Actualiza nombre y/o email. 409 si el email pertenece a otra cuenta.",
             "body": {
@@ -180,8 +344,13 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/password",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "password"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "password"
+              ]
             },
             "description": "400 si la contraseña actual es incorrecta o si la nueva es igual a la actual.",
             "body": {
@@ -207,13 +376,18 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/auth/login",
-              "host": ["{{baseUrl}}"],
-              "path": ["auth", "login"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
             },
-            "description": "Inicia sesión con la cuenta administradora. Necesario para los endpoints de usuarios y para crear recursos globales.",
+            "description": "Inicia sesión con la cuenta administradora (en producción, la contraseña de `ADMIN_PASSWORD`). Necesario para Usuarios y para crear recursos globales.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@powerup.com\",\n  \"password\": \"Admin1234!\"\n}",
+              "raw": "{\n  \"email\": \"admin@powerup.com\",\n  \"password\": \"Admin1234!\",\n  \"recaptchaToken\": \"\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -242,7 +416,7 @@
     },
     {
       "name": "Usuarios (admin)",
-      "description": "Exclusivo del rol admin: el resto de los usuarios recibe 403.",
+      "description": "CRUD de cuentas, exclusivo del rol admin: el resto de los usuarios recibe 403.",
       "item": [
         {
           "name": "Listar usuarios",
@@ -251,10 +425,146 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/users",
-              "host": ["{{baseUrl}}"],
-              "path": ["users"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "gomez",
+                  "disabled": true,
+                  "description": "Nombre o email"
+                },
+                {
+                  "key": "rol",
+                  "value": "admin",
+                  "disabled": true,
+                  "description": "usuario | admin"
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": "Página (desde 1). Con page o limit la respuesta incluye pagination"
+                },
+                {
+                  "key": "limit",
+                  "value": "10",
+                  "disabled": true,
+                  "description": "Tamaño de página (1 a 100)"
+                },
+                {
+                  "key": "sort",
+                  "value": "nombre",
+                  "disabled": true,
+                  "description": "Orden: nombre | email | rol | createdAt | workoutCount"
+                },
+                {
+                  "key": "order",
+                  "value": "asc",
+                  "disabled": true,
+                  "description": "asc | desc"
+                }
+              ]
             },
-            "description": "Cuentas registradas con su rol y la cantidad de entrenamientos de cada una: `{ users }`."
+            "description": "Cuentas con su rol, `verificado` y la cantidad de entrenamientos: `{ users }`. Búsqueda en la base, sin distinguir acentos. Paginación y orden opcionales: `page`, `limit`, `sort`, `order`."
+          }
+        },
+        {
+          "name": "Crear usuario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users"
+              ]
+            },
+            "description": "Crea una cuenta ya verificada. 201 con `{ message, user }`; guarda su id en `managedUserId`. 409 si el email existe.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Cuenta de Postman\",\n  \"email\": \"postman.{{$timestamp}}@example.com\",\n  \"password\": \"Clave123!\",\n  \"rol\": \"usuario\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"managedUserId\", pm.response.json().user.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ver usuario",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{managedUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{managedUserId}}"
+              ]
+            },
+            "description": "`{ user }`."
+          }
+        },
+        {
+          "name": "Editar usuario",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{managedUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{managedUserId}}"
+              ]
+            },
+            "description": "Nombre, email y rol. 400 si un admin se quita su propio rol o no quedaría ningún administrador.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Cuenta de Postman (editada)\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         },
         {
@@ -268,11 +578,17 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/users/{{userId}}/rol",
-              "host": ["{{baseUrl}}"],
-              "path": ["users", "{{userId}}", "rol"]
+              "raw": "{{baseUrl}}/users/{{managedUserId}}/rol",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{managedUserId}}",
+                "rol"
+              ]
             },
-            "description": "Asigna `usuario` o `admin`. 400 si un admin intenta quitarse su propio rol o si no quedaría ningún administrador.",
+            "description": "Asigna `usuario` o `admin`. Mismas reglas que la edición.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"rol\": \"admin\"\n}",
@@ -297,10 +613,40 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/muscle-groups",
-              "host": ["{{baseUrl}}"],
-              "path": ["muscle-groups"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "muscle-groups"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": "Página (desde 1). Con page o limit la respuesta incluye pagination"
+                },
+                {
+                  "key": "limit",
+                  "value": "10",
+                  "disabled": true,
+                  "description": "Tamaño de página (1 a 100)"
+                },
+                {
+                  "key": "sort",
+                  "value": "nombre",
+                  "disabled": true,
+                  "description": "Orden: nombre | createdAt"
+                },
+                {
+                  "key": "order",
+                  "value": "asc",
+                  "disabled": true,
+                  "description": "asc | desc"
+                }
+              ]
             },
-            "description": "Globales y propios del usuario: `{ muscleGroups }`."
+            "description": "Globales y propios del usuario: `{ muscleGroups }`. Paginación y orden opcionales: `page`, `limit`, `sort`, `order`."
           }
         },
         {
@@ -315,8 +661,12 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/muscle-groups",
-              "host": ["{{baseUrl}}"],
-              "path": ["muscle-groups"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "muscle-groups"
+              ]
             },
             "description": "201 con `{ message, muscleGroup }`. 409 si ya existe un grupo con ese nombre.",
             "body": {
@@ -350,8 +700,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/muscle-groups/{{muscleGroupId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["muscle-groups", "{{muscleGroupId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "muscle-groups",
+                "{{muscleGroupId}}"
+              ]
             },
             "description": "`{ muscleGroup }`. 404 si no existe o es personal de otro usuario."
           }
@@ -368,8 +723,13 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/muscle-groups/{{muscleGroupId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["muscle-groups", "{{muscleGroupId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "muscle-groups",
+                "{{muscleGroupId}}"
+              ]
             },
             "description": "403 si es global y el usuario no es admin.",
             "body": {
@@ -396,18 +756,58 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/exercises",
-              "host": ["{{baseUrl}}"],
-              "path": ["exercises"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "exercises"
+              ],
               "query": [
+                {
+                  "key": "q",
+                  "value": "sentadilla",
+                  "disabled": true,
+                  "description": "Nombre o descripción, sin distinguir acentos"
+                },
+                {
+                  "key": "dificultad",
+                  "value": "avanzado",
+                  "disabled": true,
+                  "description": "principiante | intermedio | avanzado"
+                },
                 {
                   "key": "muscleGroupId",
                   "value": "{{muscleGroupId}}",
                   "disabled": true,
                   "description": "Filtra por grupo muscular"
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": "Página (desde 1). Con page o limit la respuesta incluye pagination"
+                },
+                {
+                  "key": "limit",
+                  "value": "10",
+                  "disabled": true,
+                  "description": "Tamaño de página (1 a 100)"
+                },
+                {
+                  "key": "sort",
+                  "value": "nombre",
+                  "disabled": true,
+                  "description": "Orden: nombre | dificultad | createdAt"
+                },
+                {
+                  "key": "order",
+                  "value": "asc",
+                  "disabled": true,
+                  "description": "asc | desc"
                 }
               ]
             },
-            "description": "Globales y propios, con sus grupos musculares: `{ exercises }`."
+            "description": "Globales y propios, con sus grupos musculares: `{ exercises }`. Búsqueda y filtros en la base. Paginación y orden opcionales: `page`, `limit`, `sort`, `order`."
           }
         },
         {
@@ -422,8 +822,12 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/exercises",
-              "host": ["{{baseUrl}}"],
-              "path": ["exercises"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "exercises"
+              ]
             },
             "description": "201 con `{ message, exercise }`. `dificultad`: principiante, intermedio o avanzado. Un ejercicio global solo usa grupos globales.",
             "body": {
@@ -457,8 +861,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/exercises/{{exerciseId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["exercises", "{{exerciseId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "exercises",
+                "{{exerciseId}}"
+              ]
             },
             "description": "`{ exercise }` con sus grupos musculares."
           }
@@ -475,8 +884,13 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/exercises/{{exerciseId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["exercises", "{{exerciseId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "exercises",
+                "{{exerciseId}}"
+              ]
             },
             "description": "Actualiza solo los campos enviados.",
             "body": {
@@ -503,10 +917,46 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/workout-templates",
-              "host": ["{{baseUrl}}"],
-              "path": ["workout-templates"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workout-templates"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "gluteos",
+                  "disabled": true,
+                  "description": "Nombre, sin distinguir acentos"
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": "Página (desde 1). Con page o limit la respuesta incluye pagination"
+                },
+                {
+                  "key": "limit",
+                  "value": "10",
+                  "disabled": true,
+                  "description": "Tamaño de página (1 a 100)"
+                },
+                {
+                  "key": "sort",
+                  "value": "nombre",
+                  "disabled": true,
+                  "description": "Orden: nombre | tiempoEstimado | createdAt"
+                },
+                {
+                  "key": "order",
+                  "value": "asc",
+                  "disabled": true,
+                  "description": "asc | desc"
+                }
+              ]
             },
-            "description": "Globales y propias: `{ workoutTemplates }`."
+            "description": "Globales y propias: `{ workoutTemplates }`. Paginación y orden opcionales: `page`, `limit`, `sort`, `order`."
           }
         },
         {
@@ -521,8 +971,12 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/workout-templates",
-              "host": ["{{baseUrl}}"],
-              "path": ["workout-templates"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workout-templates"
+              ]
             },
             "description": "201 con `{ message, workoutTemplate }`. `ejercicios` (opcional, hasta 50) define las líneas en orden.",
             "body": {
@@ -556,8 +1010,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/workout-templates/{{workoutTemplateId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["workout-templates", "{{workoutTemplateId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workout-templates",
+                "{{workoutTemplateId}}"
+              ]
             },
             "description": "`{ workoutTemplate }` con sus ejercicios ordenados."
           }
@@ -574,8 +1033,13 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/workout-templates/{{workoutTemplateId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["workout-templates", "{{workoutTemplateId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workout-templates",
+                "{{workoutTemplateId}}"
+              ]
             },
             "description": "Actualiza los campos enviados; si se envía `ejercicios`, reemplaza todas las líneas.",
             "body": {
@@ -602,8 +1066,12 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/workout-template-exercises?workoutTemplateId={{workoutTemplateId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["workout-template-exercises"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workout-template-exercises"
+              ],
               "query": [
                 {
                   "key": "workoutTemplateId",
@@ -628,8 +1096,12 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/workout-template-exercises",
-              "host": ["{{baseUrl}}"],
-              "path": ["workout-template-exercises"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workout-template-exercises"
+              ]
             },
             "description": "201 con `{ message, workoutTemplateExercise }`. 409 si el orden ya está ocupado en la rutina.",
             "body": {
@@ -663,7 +1135,9 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/workout-template-exercises/{{workoutTemplateExerciseId}}",
-              "host": ["{{baseUrl}}"],
+              "host": [
+                "{{baseUrl}}"
+              ],
               "path": [
                 "workout-template-exercises",
                 "{{workoutTemplateExerciseId}}"
@@ -684,7 +1158,9 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/workout-template-exercises/{{workoutTemplateExerciseId}}",
-              "host": ["{{baseUrl}}"],
+              "host": [
+                "{{baseUrl}}"
+              ],
               "path": [
                 "workout-template-exercises",
                 "{{workoutTemplateExerciseId}}"
@@ -715,10 +1191,52 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/training-programs",
-              "host": ["{{baseUrl}}"],
-              "path": ["training-programs"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "training-programs"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "fuerza",
+                  "disabled": true,
+                  "description": "Nombre, sin distinguir acentos"
+                },
+                {
+                  "key": "estado",
+                  "value": "activo",
+                  "disabled": true,
+                  "description": "activo | pausado | finalizado"
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true,
+                  "description": "Página (desde 1). Con page o limit la respuesta incluye pagination"
+                },
+                {
+                  "key": "limit",
+                  "value": "10",
+                  "disabled": true,
+                  "description": "Tamaño de página (1 a 100)"
+                },
+                {
+                  "key": "sort",
+                  "value": "nombre",
+                  "disabled": true,
+                  "description": "Orden: nombre | estado | fechaInicio | createdAt"
+                },
+                {
+                  "key": "order",
+                  "value": "asc",
+                  "disabled": true,
+                  "description": "asc | desc"
+                }
+              ]
             },
-            "description": "Globales y propios: `{ trainingPrograms }`."
+            "description": "Globales y propios: `{ trainingPrograms }`. Paginación y orden opcionales: `page`, `limit`, `sort`, `order`."
           }
         },
         {
@@ -733,8 +1251,12 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/training-programs",
-              "host": ["{{baseUrl}}"],
-              "path": ["training-programs"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "training-programs"
+              ]
             },
             "description": "201 con `{ message, trainingProgram }`. `estado`: activo, pausado o finalizado. La fecha de fin no puede ser anterior a la de inicio.",
             "body": {
@@ -768,8 +1290,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/training-programs/{{trainingProgramId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["training-programs", "{{trainingProgramId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "training-programs",
+                "{{trainingProgramId}}"
+              ]
             },
             "description": "`{ trainingProgram }` con semanas y sesiones."
           }
@@ -786,8 +1313,13 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/training-programs/{{trainingProgramId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["training-programs", "{{trainingProgramId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "training-programs",
+                "{{trainingProgramId}}"
+              ]
             },
             "description": "Actualiza los campos enviados.",
             "body": {
@@ -814,8 +1346,12 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/program-weeks?trainingProgramId={{trainingProgramId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["program-weeks"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "program-weeks"
+              ],
               "query": [
                 {
                   "key": "trainingProgramId",
@@ -840,8 +1376,12 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/program-weeks",
-              "host": ["{{baseUrl}}"],
-              "path": ["program-weeks"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "program-weeks"
+              ]
             },
             "description": "201 con `{ message, programWeek }`. 409 si el número de semana ya existe en el plan.",
             "body": {
@@ -875,8 +1415,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/program-weeks/{{programWeekId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["program-weeks", "{{programWeekId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "program-weeks",
+                "{{programWeekId}}"
+              ]
             },
             "description": "`{ programWeek }` con sus sesiones."
           }
@@ -893,8 +1438,13 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/program-weeks/{{programWeekId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["program-weeks", "{{programWeekId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "program-weeks",
+                "{{programWeekId}}"
+              ]
             },
             "description": "Actualiza los campos enviados.",
             "body": {
@@ -921,8 +1471,12 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/scheduled-workouts?programWeekId={{programWeekId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["scheduled-workouts"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "scheduled-workouts"
+              ],
               "query": [
                 {
                   "key": "programWeekId",
@@ -947,8 +1501,12 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/scheduled-workouts",
-              "host": ["{{baseUrl}}"],
-              "path": ["scheduled-workouts"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "scheduled-workouts"
+              ]
             },
             "description": "201 con `{ message, scheduledWorkout }`. Se programa por `diaSemana` (1 = lunes a 7 = domingo) o por `fechaProgramada`. 409 si el orden ya está ocupado en la semana.",
             "body": {
@@ -982,8 +1540,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/scheduled-workouts/{{scheduledWorkoutId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["scheduled-workouts", "{{scheduledWorkoutId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "scheduled-workouts",
+                "{{scheduledWorkoutId}}"
+              ]
             },
             "description": "`{ scheduledWorkout }`."
           }
@@ -1000,8 +1563,13 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/scheduled-workouts/{{scheduledWorkoutId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["scheduled-workouts", "{{scheduledWorkoutId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "scheduled-workouts",
+                "{{scheduledWorkoutId}}"
+              ]
             },
             "description": "Actualiza los campos enviados.",
             "body": {
@@ -1028,8 +1596,12 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/workouts?page=1&limit=10",
-              "host": ["{{baseUrl}}"],
-              "path": ["workouts"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workouts"
+              ],
               "query": [
                 {
                   "key": "page",
@@ -1054,10 +1626,22 @@
                   "value": "2026-11-30T23:59:59.999Z",
                   "disabled": true,
                   "description": "Fin del período (ISO 8601)"
+                },
+                {
+                  "key": "sort",
+                  "value": "timestamp",
+                  "disabled": true,
+                  "description": "Orden: timestamp | nombre"
+                },
+                {
+                  "key": "order",
+                  "value": "asc",
+                  "disabled": true,
+                  "description": "asc | desc"
                 }
               ]
             },
-            "description": "Historial paginado, del más reciente al más antiguo: `{ workouts, pagination }`."
+            "description": "Historial paginado, del más reciente al más antiguo: `{ workouts, pagination }`. Paginación y orden opcionales: `page`, `limit`, `sort`, `order`."
           }
         },
         {
@@ -1072,8 +1656,12 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/workouts",
-              "host": ["{{baseUrl}}"],
-              "path": ["workouts"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workouts"
+              ]
             },
             "description": "201 con `{ workout }`. Al menos una serie; `rir` y `rpe` son opcionales. La fecha no puede ser futura. Con `scheduledWorkoutId` cuenta para el cumplimiento del plan y la rutina se toma de la sesión; con `workoutTemplateId` se basa en una rutina; sin ninguno es un entrenamiento libre.",
             "body": {
@@ -1107,8 +1695,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/workouts/{{workoutId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["workouts", "{{workoutId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workouts",
+                "{{workoutId}}"
+              ]
             },
             "description": "`{ workout }` con series, rutina y sesión del plan."
           }
@@ -1125,8 +1718,13 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/workouts/{{workoutId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["workouts", "{{workoutId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workouts",
+                "{{workoutId}}"
+              ]
             },
             "description": "Actualiza los campos enviados; si se envía `series`, reemplaza todas las series.",
             "body": {
@@ -1153,8 +1751,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/metrics/summary",
-              "host": ["{{baseUrl}}"],
-              "path": ["metrics", "summary"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "metrics",
+                "summary"
+              ],
               "query": [
                 {
                   "key": "from",
@@ -1180,8 +1783,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/metrics/activity-heatmap?tz=America/Argentina/Buenos_Aires",
-              "host": ["{{baseUrl}}"],
-              "path": ["metrics", "activity-heatmap"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "metrics",
+                "activity-heatmap"
+              ],
               "query": [
                 {
                   "key": "from",
@@ -1213,8 +1821,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/metrics/exercise-progress?exerciseId={{exerciseId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["metrics", "exercise-progress"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "metrics",
+                "exercise-progress"
+              ],
               "query": [
                 {
                   "key": "exerciseId",
@@ -1246,8 +1859,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/metrics/muscle-group-volume",
-              "host": ["{{baseUrl}}"],
-              "path": ["metrics", "muscle-group-volume"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "metrics",
+                "muscle-group-volume"
+              ],
               "query": [
                 {
                   "key": "from",
@@ -1273,8 +1891,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/metrics/program-adherence",
-              "host": ["{{baseUrl}}"],
-              "path": ["metrics", "program-adherence"],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "metrics",
+                "program-adherence"
+              ],
               "query": [
                 {
                   "key": "trainingProgramId",
@@ -1300,8 +1923,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/workouts/{{workoutId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["workouts", "{{workoutId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workouts",
+                "{{workoutId}}"
+              ]
             },
             "description": ""
           }
@@ -1313,8 +1941,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/scheduled-workouts/{{scheduledWorkoutId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["scheduled-workouts", "{{scheduledWorkoutId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "scheduled-workouts",
+                "{{scheduledWorkoutId}}"
+              ]
             },
             "description": ""
           }
@@ -1326,8 +1959,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/program-weeks/{{programWeekId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["program-weeks", "{{programWeekId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "program-weeks",
+                "{{programWeekId}}"
+              ]
             },
             "description": ""
           }
@@ -1339,8 +1977,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/training-programs/{{trainingProgramId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["training-programs", "{{trainingProgramId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "training-programs",
+                "{{trainingProgramId}}"
+              ]
             },
             "description": "Elimina en cascada sus semanas y sesiones; los entrenamientos realizados se conservan."
           }
@@ -1352,7 +1995,9 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/workout-template-exercises/{{workoutTemplateExerciseId}}",
-              "host": ["{{baseUrl}}"],
+              "host": [
+                "{{baseUrl}}"
+              ],
               "path": [
                 "workout-template-exercises",
                 "{{workoutTemplateExerciseId}}"
@@ -1368,8 +2013,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/workout-templates/{{workoutTemplateId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["workout-templates", "{{workoutTemplateId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workout-templates",
+                "{{workoutTemplateId}}"
+              ]
             },
             "description": "409 si la rutina está programada en sesiones de un plan. Los entrenamientos realizados con ella se conservan."
           }
@@ -1381,8 +2031,13 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/exercises/{{exerciseId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["exercises", "{{exerciseId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "exercises",
+                "{{exerciseId}}"
+              ]
             },
             "description": "409 si el ejercicio tiene series registradas o se usa en una rutina."
           }
@@ -1394,10 +2049,33 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/muscle-groups/{{muscleGroupId}}",
-              "host": ["{{baseUrl}}"],
-              "path": ["muscle-groups", "{{muscleGroupId}}"]
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "muscle-groups",
+                "{{muscleGroupId}}"
+              ]
             },
             "description": "Elimina un grupo propio (o global, si es admin). Los ejercicios asociados se conservan."
+          }
+        },
+        {
+          "name": "Eliminar usuario",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/users/{{managedUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "{{managedUserId}}"
+              ]
+            },
+            "description": "Borra la cuenta y sus datos. 400 si es la propia cuenta o el último administrador."
           }
         }
       ]
@@ -1415,8 +2093,8 @@
       "type": "string"
     },
     {
-      "key": "userId",
-      "value": "2",
+      "key": "managedUserId",
+      "value": "5",
       "type": "string"
     },
     {
