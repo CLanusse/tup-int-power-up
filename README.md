@@ -319,7 +319,7 @@ cd backend && npm run db:reset    # borra la base y la vuelve a crear con datos
 
 | Cuenta | Email               | Contraseña   | Contenido                                                       |
 | ------ | ------------------- | ------------ | --------------------------------------------------------------- |
-| Demo   | `demo@powerup.com`  | `Demo1234!`  | Un plan en curso, uno terminado y uno próximo; unos 35 entrenamientos en 10 semanas |
+| Demo   | `demo@powerup.com`  | `Demo1234!`  | Tres planes (uno activo, uno finalizado y uno pausado) y unos 35 entrenamientos en 10 semanas |
 | Admin  | `admin@powerup.com` | `Admin1234!` | Administración del catálogo global y de las cuentas            |
 | Otras  | `*@example.com`     | `Powerup1234!` | 10 cuentas para probar Usuarios (2 sin verificar, 1 admin más) |
 
