@@ -240,7 +240,7 @@ describe("roles", () => {
   });
 
   it("el admin cambia el rol de otra cuenta", async () => {
-    const cuentas = [
+    let cuentas = [
       { ...admin, workoutCount: 0 },
       { ...usuario, workoutCount: 12 },
     ];
@@ -250,6 +250,9 @@ describe("roles", () => {
       http.get("*/api/users", () => HttpResponse.json({ users: cuentas })),
       http.patch("*/api/users/:id/rol", async ({ params, request }) => {
         cambio = { id: Number(params.id), ...(await request.json()) };
+        cuentas = cuentas.map((cuenta) =>
+          cuenta.id === cambio.id ? { ...cuenta, rol: cambio.rol } : cuenta,
+        );
         return HttpResponse.json({ user: { ...usuario, rol: "admin" } });
       }),
     );

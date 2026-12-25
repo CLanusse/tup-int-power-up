@@ -32,6 +32,9 @@ export function useRoutines() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  // Después de crear, editar o borrar se vuelve a pedir la página visible, con la misma
+  // búsqueda, orden y página: la vista no arma el listado en memoria.
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Todos los ejercicios: los usa el formulario de la rutina.
   useEffect(() => {
@@ -67,7 +70,7 @@ export function useRoutines() {
     return () => {
       active = false;
     };
-  }, [list.params]);
+  }, [list.params, reloadKey]);
 
   function toggleRoutine(routine) {
     setExpandedId((current) => (current === routine.id ? null : routine.id));
@@ -107,12 +110,7 @@ export function useRoutines() {
         ? await updateRoutine(editingId, payload)
         : await createRoutine(payload);
 
-      setRoutines((current) =>
-        editingId
-          ? current.map((item) => (item.id === editingId ? saved : item))
-          : [saved, ...current],
-      );
-      if (!editingId) setPagination((current) => ({ ...current, total: current.total + 1 }));
+      setReloadKey((key) => key + 1);
       setSuccess(
         editingId
           ? `Se actualizó la rutina ${saved.nombre}.`
@@ -132,8 +130,12 @@ export function useRoutines() {
 
     try {
       await deleteRoutine(routine.id);
-      setRoutines((current) => current.filter((item) => item.id !== routine.id));
-      setPagination((current) => ({ ...current, total: Math.max(0, current.total - 1) }));
+      // Si era la única de la página, se pasa a la anterior.
+      if (routines.length === 1 && list.page > 1) {
+        list.setPage(list.page - 1);
+      } else {
+        setReloadKey((key) => key + 1);
+      }
       setError("");
       setSuccess(`Se eliminó la rutina ${routine.nombre}.`);
     } catch (requestError) {

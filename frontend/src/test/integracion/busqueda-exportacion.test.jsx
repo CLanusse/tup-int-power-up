@@ -346,14 +346,16 @@ describe("Usuarios: búsqueda, filtro, alta, edición y baja", () => {
     comoAdmin();
     let editada;
     let eliminada;
+    let lista = [...cuentas];
     server.use(
-      http.get("*/api/users", () => HttpResponse.json({ users: cuentas })),
+      http.get("*/api/users", () => HttpResponse.json({ users: lista })),
       http.put("*/api/users/:id", async ({ params, request }) => {
         editada = { id: Number(params.id), ...(await request.json()) };
         return HttpResponse.json({ user: { ...usuario, ...editada } });
       }),
       http.delete("*/api/users/:id", ({ params }) => {
         eliminada = Number(params.id);
+        lista = lista.filter((cuenta) => cuenta.id !== eliminada);
         return HttpResponse.json({ message: "Usuario eliminado exitosamente" });
       }),
     );
@@ -380,7 +382,9 @@ describe("Usuarios: búsqueda, filtro, alta, edición y baja", () => {
 
     await user.click(screen.getByRole("button", { name: "Eliminar Agustín Benítez" }));
     await waitFor(() => expect(eliminada).toBe(3));
-    expect(screen.queryByRole("cell", { name: "Agustín Benítez" })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("cell", { name: "Agustín Benítez" })).not.toBeInTheDocument(),
+    );
   });
 });
 
@@ -441,5 +445,124 @@ describe("paginación y orden en el backend", () => {
     await waitFor(() =>
       expect(requests.at(-1)).toMatchObject({ sort: "workoutCount", order: "desc", page: "1" }),
     );
+  });
+});
+
+describe("Listados sincronizados con el backend", () => {
+  it("buscar desde la página 2 dispara una sola consulta, a la página 1", async () => {
+    const requests = registrar("*/api/exercises", (params) =>
+      HttpResponse.json({
+        exercises: ejercicios,
+        pagination: { page: Number(params.get("page")), limit: 10, total: 23, totalPages: 3 },
+      }),
+    );
+    const { user } = renderizarApp("/ejercicios");
+
+    await screen.findByText("23 ejercicios");
+    await user.click(screen.getAllByRole("button", { name: "Página siguiente" })[0]);
+    await waitFor(() => expect(requests.at(-1)).toMatchObject({ page: "2" }));
+    const antes = requests.length;
+
+    await user.type(screen.getByPlaceholderText("Buscar ejercicio"), "press");
+    await waitFor(() => expect(requests.length).toBeGreaterThan(antes));
+    // Pasado el debounce no llega ninguna consulta más (ni una antes con el texto viejo).
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(requests.slice(antes)).toEqual([
+      { q: "press", sort: "nombre", order: "asc", page: "1", limit: "10" },
+    ]);
+  });
+
+  it("después de crear un ejercicio, el listado respeta la búsqueda activa", async () => {
+    const requests = registrar("*/api/exercises", (params) =>
+      HttpResponse.json({
+        exercises: params.get("q")
+          ? ejercicios.filter((item) => item.nombre.includes("Sentadilla"))
+          : ejercicios,
+      }),
+    );
+    server.use(
+      http.post("*/api/exercises", () =>
+        HttpResponse.json(
+          {
+            exercise: {
+              id: 99,
+              nombre: "Remo",
+              dificultad: "principiante",
+              userId: 2,
+              muscleGroups: [],
+            },
+          },
+          { status: 201 },
+        ),
+      ),
+    );
+    const { user } = renderizarApp("/ejercicios");
+
+    await screen.findByText("3 ejercicios");
+    await user.type(screen.getByPlaceholderText("Buscar ejercicio"), "sentadilla");
+    await screen.findByText("1 ejercicios");
+    const antes = requests.length;
+
+    await user.click(screen.getByRole("button", { name: /Nuevo ejercicio/ }));
+    const form = screen.getByRole("form", { name: "Formulario de ejercicio" });
+    await user.type(within(form).getByLabelText("Nombre"), "Remo");
+    await user.click(within(form).getByRole("button", { name: "Crear ejercicio" }));
+
+    expect(await screen.findByText("Se creó Remo.")).toBeInTheDocument();
+    await waitFor(() => expect(requests.length).toBe(antes + 1));
+    expect(requests.at(-1)).toMatchObject({ q: "sentadilla", page: "1" });
+    expect(screen.getByText("1 ejercicios")).toBeInTheDocument();
+    expect(screen.queryByText("Remo")).not.toBeInTheDocument();
+  });
+
+  it("cambiar el rol con el filtro activo vuelve a pedir la página", async () => {
+    let lista = [
+      { ...admin, workoutCount: 0 },
+      { ...usuario, workoutCount: 12 },
+    ];
+    server.use(
+      http.get("*/api/auth/perfil", () => HttpResponse.json({ user: admin })),
+      http.patch("*/api/users/:id/rol", async ({ params, request }) => {
+        const { rol } = await request.json();
+        lista = lista.map((cuenta) =>
+          cuenta.id === Number(params.id) ? { ...cuenta, rol } : cuenta,
+        );
+        return HttpResponse.json({ user: lista.find((cuenta) => cuenta.id === Number(params.id)) });
+      }),
+    );
+    const requests = registrar("*/api/users", (params) =>
+      HttpResponse.json({
+        users: params.get("rol")
+          ? lista.filter((cuenta) => cuenta.rol === params.get("rol"))
+          : lista,
+      }),
+    );
+    window.confirm = () => true;
+    const { user } = renderizarApp("/admin/usuarios", { user: admin });
+
+    await screen.findByRole("cell", { name: "Ana Pérez" });
+    await user.selectOptions(screen.getByLabelText("Filtrar rol"), "usuario");
+    await waitFor(() => expect(requests.at(-1)).toMatchObject({ rol: "usuario" }));
+    await user.click(screen.getByRole("button", { name: "Hacer admin a Ana Pérez" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Ana Pérez ahora es administrador.",
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("cell", { name: "Ana Pérez" })).not.toBeInTheDocument(),
+    );
+    expect(requests.at(-1)).toMatchObject({ rol: "usuario" });
+  });
+
+  it("Historial: limpiar los filtros durante el debounce no deja la carga trabada", async () => {
+    registrar("*/api/workouts", () => HttpResponse.json(pagina([crearEntrenamiento()])));
+    const { user } = renderizarApp("/actividad/historial");
+
+    expect(await screen.findByText("1 sesiones")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Buscar entrenamiento"), "pi");
+    await user.click(screen.getByRole("button", { name: "Limpiar filtros" }));
+
+    expect(await screen.findByText("1 sesiones")).toBeInTheDocument();
+    expect(screen.queryByText("Cargando historial...")).not.toBeInTheDocument();
   });
 });

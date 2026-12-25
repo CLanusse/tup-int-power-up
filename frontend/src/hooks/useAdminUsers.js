@@ -123,8 +123,12 @@ export function useAdminUsers() {
 
     try {
       await deleteUser(target.id);
-      setUsers((current) => current.filter((item) => item.id !== target.id));
-      setPagination((current) => ({ ...current, total: Math.max(0, current.total - 1) }));
+      // Se vuelve a pedir la página; si era la única cuenta de la página, la anterior.
+      if (users.length === 1 && list.page > 1) {
+        list.setPage(list.page - 1);
+      } else {
+        setReloadKey((key) => key + 1);
+      }
       notify(`Se eliminó la cuenta de ${target.nombre}.`);
     } catch (requestError) {
       fail(requestError);
@@ -139,10 +143,9 @@ export function useAdminUsers() {
     if (!window.confirm(`¿Querés ${action} ${target.nombre}?`)) return;
 
     try {
-      const updated = await updateUserRole(target.id, newRol);
-      setUsers((current) =>
-        current.map((item) => (item.id === target.id ? { ...item, rol: updated.rol } : item)),
-      );
+      await updateUserRole(target.id, newRol);
+      // Con el filtro de rol activo la cuenta puede dejar de corresponder a la página.
+      setReloadKey((key) => key + 1);
       notify(`${target.nombre} ahora es ${newRol === "admin" ? "administrador" : "usuario"}.`);
     } catch (requestError) {
       fail(requestError);
