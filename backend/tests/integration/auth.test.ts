@@ -168,6 +168,67 @@ describe('verificación del correo', () => {
   });
 });
 
+describe('recuperación de contraseña', () => {
+  function lastResetToken(email: string) {
+    const text = getLastEmailTo(email)?.text ?? '';
+    return /restablecer\?token=([a-f0-9]+)/.exec(text)?.[1] ?? '';
+  }
+
+  it('envía un link y permite elegir una contraseña nueva', async () => {
+    await createUser({ email: 'olvido@test.com', password: 'Vieja123!' });
+
+    await api().post('/api/auth/forgot-password').send({ email: 'olvido@test.com' }).expect(200);
+    const token = lastResetToken('olvido@test.com');
+    expect(token).toHaveLength(64);
+
+    await api().post('/api/auth/reset-password').send({ token, password: 'Nueva123!' }).expect(200);
+
+    await api().post('/api/auth/login').send({ email: 'olvido@test.com', password: 'Vieja123!' }).expect(401);
+    await api().post('/api/auth/login').send({ email: 'olvido@test.com', password: 'Nueva123!' }).expect(200);
+  });
+
+  it('el link sirve una sola vez', async () => {
+    await createUser({ email: 'olvido@test.com' });
+    await api().post('/api/auth/forgot-password').send({ email: 'olvido@test.com' }).expect(200);
+    const token = lastResetToken('olvido@test.com');
+
+    await api().post('/api/auth/reset-password').send({ token, password: 'Nueva123!' }).expect(200);
+    const again = await api().post('/api/auth/reset-password').send({ token, password: 'Otra1234!' }).expect(400);
+
+    expect(again.body.code).toBe('TOKEN_INVALID');
+  });
+
+  it('un link vencido no sirve', async () => {
+    await createUser({ email: 'olvido@test.com' });
+    await api().post('/api/auth/forgot-password').send({ email: 'olvido@test.com' }).expect(200);
+    await UserToken.update({ expiresAt: new Date(Date.now() - 1000) }, { where: { tipo: 'recuperacion' } });
+
+    await api()
+      .post('/api/auth/reset-password')
+      .send({ token: lastResetToken('olvido@test.com'), password: 'Nueva123!' })
+      .expect(400);
+  });
+
+  it('responde lo mismo si el email no existe y no envía nada', async () => {
+    const response = await api().post('/api/auth/forgot-password').send({ email: 'nadie@test.com' }).expect(200);
+
+    expect(response.body.message).toMatch(/Si el email está registrado/);
+    expect(getLastEmailTo('nadie@test.com')).toBeUndefined();
+  });
+
+  it('restablecer la contraseña también verifica el correo', async () => {
+    await createUser({ email: 'pendiente@test.com', verificado: false });
+    await api().post('/api/auth/forgot-password').send({ email: 'pendiente@test.com' }).expect(200);
+
+    await api()
+      .post('/api/auth/reset-password')
+      .send({ token: lastResetToken('pendiente@test.com'), password: 'Nueva123!' })
+      .expect(200);
+
+    await api().post('/api/auth/login').send({ email: 'pendiente@test.com', password: 'Nueva123!' }).expect(200);
+  });
+});
+
 describe('perfil del usuario autenticado', () => {
   it('devuelve el perfil con el rol', async () => {
     const { token } = await createUser({ nombre: 'Perfil', email: 'perfil@test.com' });

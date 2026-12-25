@@ -3,14 +3,19 @@ import { destroy, index, show, store, update, updateRole } from '../controllers/
 import { requireRole, verificarToken } from '../middlewares/auth.middleware';
 import { validateRequest } from '../middlewares/validateRequest.middleware';
 import { idParamValidator } from '../validators/common.validators';
-import { createUserValidator, updateUserRoleValidator, updateUserValidator } from '../validators/user.validators';
+import {
+  createUserValidator,
+  listUsersValidator,
+  updateUserRoleValidator,
+  updateUserValidator
+} from '../validators/user.validators';
 
 const router = Router();
 
 // Administración de cuentas: exclusiva del rol admin.
 router.use(verificarToken, requireRole('admin'));
 
-router.get('/', index);
+router.get('/', listUsersValidator, validateRequest, index);
 router.get('/:id', idParamValidator, validateRequest, show);
 router.post('/', createUserValidator, validateRequest, store);
 router.put('/:id', idParamValidator, updateUserValidator, validateRequest, update);

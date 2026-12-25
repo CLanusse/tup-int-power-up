@@ -105,3 +105,17 @@ export function verificationEmail(to: string, nombre: string, codigo: string, mi
     )
   };
 }
+
+export function passwordResetEmail(to: string, nombre: string, link: string, minutes: number): EmailMessage {
+  return {
+    to,
+    subject: 'Restablecé tu contraseña de PowerUp',
+    text: `Hola ${nombre}:\n\nPara elegir una contraseña nueva entrá a:\n${link}\n\nEl link vence en ${minutes} minutos y sirve una sola vez.`,
+    html: layout(
+      'Restablecé tu contraseña',
+      `<p>Hola ${nombre}:</p><p>Para elegir una contraseña nueva hacé clic en el botón.</p>
+<p><a href="${link}" style="background:#2563eb;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">Restablecer contraseña</a></p>
+<p>El link vence en ${minutes} minutos y sirve una sola vez.</p>`
+    )
+  };
+}

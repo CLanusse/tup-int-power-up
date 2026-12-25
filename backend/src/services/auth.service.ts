@@ -1,21 +1,31 @@
 import { Op } from 'sequelize';
+import { getFrontendUrl } from '../config/env';
 import { User } from '../models';
 import {
   ChangePasswordBody,
   EmailRequestBody,
   LoginRequestBody,
   RegisterRequestBody,
+  ResetPasswordBody,
   UpdateProfileBody,
   VerifyEmailBody
 } from '../types/auth.types';
 import { AppError } from '../utils/AppError';
 import { generarToken } from '../middlewares/auth.middleware';
-import { sendEmail, verificationEmail } from './email.service';
-import { findPendingToken, generateNumericCode, hashToken, issueToken } from './userToken.service';
+import { passwordResetEmail, sendEmail, verificationEmail } from './email.service';
+import {
+  findPendingToken,
+  findValidLinkToken,
+  generateLinkToken,
+  generateNumericCode,
+  hashToken,
+  issueToken
+} from './userToken.service';
 
 export const VERIFICATION_CODE_MINUTES = 15;
 export const VERIFICATION_MAX_ATTEMPTS = 5;
 export const VERIFICATION_RESEND_SECONDS = 60;
+export const PASSWORD_RESET_MINUTES = 30;
 
 async function ensureEmailAvailable(email: string, excludeUserId?: number) {
   const existing = await User.findOne({
@@ -145,6 +155,41 @@ export async function resendVerification(data: EmailRequestBody) {
   }
 
   return { message: 'Si la cuenta existe y no está verificada, te enviamos un código nuevo' };
+}
+
+/**
+ * Envía el link para restablecer la contraseña. Responde siempre lo mismo, exista o no
+ * la cuenta. El link vence a los 30 minutos y sirve una sola vez.
+ */
+export async function forgotPassword(data: EmailRequestBody) {
+  const user = await User.findOne({ where: { email: data.email } });
+
+  if (user) {
+    const token = generateLinkToken();
+    await issueToken(user.id, 'recuperacion', token, PASSWORD_RESET_MINUTES);
+    const link = `${getFrontendUrl()}/restablecer?token=${token}`;
+    await sendEmail(passwordResetEmail(user.email, user.nombre, link, PASSWORD_RESET_MINUTES));
+  }
+
+  return { message: 'Si el email está registrado, te enviamos un link para restablecer la contraseña' };
+}
+
+/** Cambia la contraseña con el token del link. Usarlo también confirma el correo. */
+export async function resetPassword(data: ResetPasswordBody) {
+  const pending = await findValidLinkToken(data.token, 'recuperacion');
+  const user = pending ? await User.findByPk(pending.userId) : null;
+
+  if (!pending || !user) {
+    throw new AppError('El link para restablecer la contraseña venció o ya se usó', 400, 'TOKEN_INVALID');
+  }
+
+  const now = new Date();
+  user.password = data.password;
+  user.emailVerificadoAt = user.emailVerificadoAt ?? now;
+  await user.save();
+  await pending.update({ usedAt: now });
+
+  return { message: 'Contraseña actualizada. Ya podés iniciar sesión.' };
 }
 
 export async function getProfile(userId: number) {

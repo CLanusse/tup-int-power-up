@@ -1,8 +1,7 @@
 # PowerUp · Diagrama entidad-relación
 
-Modelo de datos de PowerUp. En la entrega 1 lo implementa la API simulada
-([`frontend/src/mocks/data`](../frontend/src/mocks/data)); en la entrega 2 se traslada a
-PostgreSQL con las mismas tablas, campos y relaciones.
+Modelo de datos de PowerUp en PostgreSQL: 12 tablas, creadas por las migraciones de
+[`backend/migrations`](../backend/migrations).
 
 ![Diagrama entidad-relación](der.png)
 
@@ -17,6 +16,18 @@ erDiagram
         string email UK
         string password "hash bcrypt"
         string rol "usuario | admin"
+        datetime emailVerificadoAt "null = sin verificar"
+        datetime createdAt
+        datetime updatedAt
+    }
+    user_tokens {
+        int id PK
+        int userId FK
+        string tipo "verificacion | recuperacion"
+        string tokenHash "SHA-256 del código o token"
+        datetime expiresAt
+        datetime usedAt "null = sin usar"
+        int intentos
         datetime createdAt
         datetime updatedAt
     }
@@ -128,6 +139,7 @@ erDiagram
     users |o--o{ workout_templates : "es dueño de"
     users |o--o{ training_programs : "es dueño de"
     users ||--o{ workouts : registra
+    users ||--o{ user_tokens : "recibe por correo"
 
     exercises ||--o{ exercise_muscle_groups : trabaja
     muscle_groups ||--o{ exercise_muscle_groups : agrupa
@@ -161,6 +173,10 @@ erDiagram
 - **Plan → semanas → sesiones.** Cada sesión se programa por día de la semana o por fecha y usa una
   rutina. Un entrenamiento puede ser libre, basado en una rutina o vinculado a una sesión; el
   cumplimiento del plan se calcula con las sesiones que tienen un entrenamiento vinculado.
+- **Verificación y recuperación por correo.** `user_tokens` guarda los códigos de 6 dígitos
+  (verificación del email, 15 minutos, 5 intentos) y los links para restablecer la contraseña
+  (30 minutos), siempre como hash y de un solo uso. Pedir uno nuevo invalida el anterior. Una
+  cuenta con `emailVerificadoAt = null` no puede iniciar sesión.
 - **Series.** Un entrenamiento tiene al menos una serie. No se puede borrar un ejercicio con series
   registradas, para no alterar el historial.
 - **Únicos:** `users.email`, `muscle_groups.nombre` por propietario,

@@ -78,3 +78,13 @@ export const verifyEmailValidator = [
     .matches(/^\d{6}$/)
     .withMessage('El código tiene 6 dígitos')
 ];
+
+export const resetPasswordValidator = [
+  body('token')
+    .isString()
+    .withMessage('El token debe ser texto')
+    .trim()
+    .isLength({ min: 32, max: 128 })
+    .withMessage('El link no es válido'),
+  newPasswordRule('password')
+];

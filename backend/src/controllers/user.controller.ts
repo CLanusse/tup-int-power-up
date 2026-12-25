@@ -1,10 +1,11 @@
 import { NextFunction, Request, Response } from 'express';
 import { createUser, deleteUser, getUser, listUsers, updateUser, updateUserRole } from '../services/user.service';
+import { ListUsersQuery } from '../types/user.types';
 import { getAuthenticatedUser } from '../utils/getAuthenticatedUserId';
 
-export async function index(_req: Request, res: Response, next: NextFunction): Promise<void> {
+export async function index(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    res.json(await listUsers());
+    res.json(await listUsers(req.query as ListUsersQuery));
   } catch (error) {
     next(error);
   }

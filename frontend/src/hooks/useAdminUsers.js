@@ -1,32 +1,53 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   createUser,
   deleteUser,
-  getUsers,
+  getUserPage,
   updateUser,
   updateUserRole,
 } from "../services/userService";
+import { useListQuery } from "./useListQuery";
+
+const EMPTY_PAGE = { page: 1, totalPages: 1, total: 0 };
 
 const EMPTY_USER = { nombre: "", email: "", password: "", rol: "usuario" };
 
-/** Administración de cuentas: listado, alta, edición, baja y cambio de rol. */
+/**
+ * Administración de cuentas: listado con búsqueda (nombre o email) y filtro por rol
+ * resueltos en el backend, más alta, edición, baja y cambio de rol.
+ */
 export function useAdminUsers() {
+  // Búsqueda (retrasada 300 ms), rol, orden y página: todo viaja al backend.
+  const list = useListQuery("createdAt:asc");
   const [users, setUsers] = useState([]);
+  const [pagination, setPagination] = useState(EMPTY_PAGE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [rol, setRolValue] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_USER);
   const [saving, setSaving] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const filters = { ...list.filterParams, rol };
+
+  const setRol = useCallback(
+    (value) => {
+      setRolValue(value);
+      list.resetPage();
+    },
+    [list],
+  );
 
   useEffect(() => {
     let active = true;
 
-    getUsers()
+    getUserPage({ ...list.params, rol })
       .then((data) => {
-        if (active) setUsers(data);
+        if (!active) return;
+        setUsers(data.users);
+        setPagination(data.pagination || { ...EMPTY_PAGE, total: data.users.length });
       })
       .catch((requestError) => {
         if (active) setError(requestError.message);
@@ -38,7 +59,7 @@ export function useAdminUsers() {
     return () => {
       active = false;
     };
-  }, [reloadKey]);
+  }, [list.params, rol, reloadKey]);
 
   function notify(message) {
     setError("");
@@ -103,6 +124,7 @@ export function useAdminUsers() {
     try {
       await deleteUser(target.id);
       setUsers((current) => current.filter((item) => item.id !== target.id));
+      setPagination((current) => ({ ...current, total: Math.max(0, current.total - 1) }));
       notify(`Se eliminó la cuenta de ${target.nombre}.`);
     } catch (requestError) {
       fail(requestError);
@@ -129,9 +151,18 @@ export function useAdminUsers() {
 
   return {
     users,
+    pagination,
+    setPage: list.setPage,
+    sortValue: list.sortValue,
+    setSort: list.setSort,
     loading,
     error,
     success,
+    search: list.search,
+    setSearch: list.setSearch,
+    rol,
+    setRol,
+    filters,
     formOpen,
     editing: Boolean(editingId),
     form,

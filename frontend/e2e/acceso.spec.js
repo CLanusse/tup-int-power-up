@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { lastEmail } from "./helpers";
+import { lastEmail, login, unique } from "./helpers";
 
 /**
- * Cuenta sin verificar: pide el código que llega por correo, contra la API real.
- * Los correos se leen con GET /api/test/last-email (solo en modo test).
+ * Alta con código por correo, cuenta sin verificar y recuperación de contraseña, contra
+ * la API real. Los correos se leen con GET /api/test/last-email (solo en modo test).
  */
 test("una cuenta sin verificar pide el código antes de entrar", async ({ page }) => {
   // Agustín es una de las cuentas de demostración sin verificar (docs/datos-de-prueba.md).
@@ -22,4 +22,42 @@ test("una cuenta sin verificar pide el código antes de entrar", async ({ page }
   await page.getByRole("button", { name: "Verificar" }).click();
 
   await expect(page.getByRole("heading", { name: /Hola, Agustín/ })).toBeVisible();
+});
+
+test("recupera la contraseña con el link que llega por correo", async ({ page }) => {
+  const email = `${unique("recupero").replace(" ", "-")}@example.com`;
+
+  // Cuenta propia de este test, para no cambiar la contraseña de las de demostración.
+  await page.goto("/acceso");
+  await page.getByRole("button", { name: "Registrarse" }).first().click();
+  await page.getByPlaceholder("Nombre").fill("Recupero");
+  await page.getByPlaceholder("Correo electrónico").fill(email);
+  await page.getByPlaceholder("Contraseña", { exact: true }).fill("Vieja123!");
+  await page.getByPlaceholder("Confirmar contraseña").fill("Vieja123!");
+  await page.getByRole("button", { name: "Registrarse" }).last().click();
+  await expect(page.getByRole("heading", { name: "Verificá tu cuenta" })).toBeVisible();
+
+  await page.goto("/acceso");
+  await page.getByRole("link", { name: "¿Olvidaste tu contraseña?" }).click();
+  await page.getByLabel("Correo electrónico").fill(email);
+  await page.getByRole("button", { name: "Enviar link" }).click();
+  await expect(page.getByRole("status")).toContainText("te enviamos un link");
+
+  const correo = await lastEmail(page, email);
+  const link = /(http\S+\/restablecer\?token=[a-f0-9]+)/.exec(correo.text)[1];
+  await page.goto(new URL(link).pathname + new URL(link).search);
+  await page.getByLabel("Contraseña nueva").fill("Nueva123!");
+  await page.getByLabel("Confirmar contraseña").fill("Nueva123!");
+  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await expect(page.getByRole("status")).toContainText("Contraseña actualizada");
+
+  // Restablecer también confirma el correo: ya puede entrar con la nueva.
+  await login(page, { email, password: "Nueva123!" });
+
+  // El link sirve una sola vez.
+  await page.goto(new URL(link).pathname + new URL(link).search);
+  await page.getByLabel("Contraseña nueva").fill("Otra1234!");
+  await page.getByLabel("Confirmar contraseña").fill("Otra1234!");
+  await page.getByRole("button", { name: "Guardar contraseña" }).click();
+  await expect(page.getByRole("alert")).toContainText("venció o ya se usó");
 });
