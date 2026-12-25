@@ -36,6 +36,10 @@ export function useExercises() {
   const [formOpen, setFormOpen] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  // Después de crear, editar o borrar se vuelven a pedir las páginas visibles, con los
+  // mismos filtros, orden y página: la vista no arma el listado en memoria.
+  const [reloadKey, setReloadKey] = useState(0);
+  const [groupReloadKey, setGroupReloadKey] = useState(0);
   // Filtros del listado (sin página): los usa también la exportación.
   const filters = { ...list.filterParams, dificultad: difficulty, muscleGroupId: groupId };
 
@@ -76,7 +80,7 @@ export function useExercises() {
     return () => {
       active = false;
     };
-  }, [list.params, difficulty, groupId]);
+  }, [list.params, difficulty, groupId, reloadKey]);
 
   // Todos los grupos: los usan los selectores del filtro y del formulario.
   useEffect(() => {
@@ -111,17 +115,23 @@ export function useExercises() {
     return () => {
       active = false;
     };
-  }, [groupList.params]);
+  }, [groupList.params, groupReloadKey]);
 
-  // Los cambios de grupos se reflejan en la página visible sin volver a pedirla.
-  function updateGroupPage(update, totalDelta = 0) {
-    setGroupPage((current) => ({
-      items: update(current.items),
-      pagination: {
-        ...current.pagination,
-        total: Math.max(0, current.pagination.total + totalDelta),
-      },
-    }));
+  function reloadExercises() {
+    setReloadKey((key) => key + 1);
+  }
+
+  function reloadGroupPage() {
+    setGroupReloadKey((key) => key + 1);
+  }
+
+  // Al borrar el único registro de una página que no es la primera, se pasa a la anterior.
+  function reloadAfterDelete(query, visibleCount, reload) {
+    if (visibleCount === 1 && query.page > 1) {
+      query.setPage(query.page - 1);
+    } else {
+      reload();
+    }
   }
 
   function notify(message) {
@@ -158,13 +168,7 @@ export function useExercises() {
         ? await updateExercise(editingId, payload)
         : await createExercise(payload);
 
-      setExercises((current) =>
-        (editingId
-          ? current.map((item) => (item.id === editingId ? saved : item))
-          : [...current, saved]
-        ).sort(byName),
-      );
-      if (!editingId) setPagination((current) => ({ ...current, total: current.total + 1 }));
+      reloadExercises();
       notify(editingId ? `Se actualizó ${saved.nombre}.` : `Se creó ${saved.nombre}.`);
       closeForm();
       setSelectedId(saved.id);
@@ -178,8 +182,7 @@ export function useExercises() {
 
     try {
       await deleteExercise(exercise.id);
-      setExercises((current) => current.filter((item) => item.id !== exercise.id));
-      setPagination((current) => ({ ...current, total: Math.max(0, current.total - 1) }));
+      reloadAfterDelete(list, exercises.length, reloadExercises);
       notify(`Se eliminó ${exercise.nombre}.`);
     } catch (requestError) {
       setSuccess("");
@@ -192,7 +195,7 @@ export function useExercises() {
     try {
       const created = await createMuscleGroup(global ? { nombre, global: true } : { nombre });
       setGroups((current) => [...current, created].sort(byName));
-      updateGroupPage((items) => [...items, created], 1);
+      reloadGroupPage();
       notify(`Se creó el grupo ${created.nombre}.`);
       return true;
     } catch (requestError) {
@@ -209,16 +212,9 @@ export function useExercises() {
       setGroups((current) =>
         current.map((item) => (item.id === group.id ? updated : item)).sort(byName),
       );
-      // Los ejercicios muestran el nombre del grupo: se actualiza en memoria.
-      setExercises((current) =>
-        current.map((exercise) => ({
-          ...exercise,
-          muscleGroups: exercise.muscleGroups?.map((item) =>
-            item.id === group.id ? updated : item,
-          ),
-        })),
-      );
-      updateGroupPage((items) => items.map((item) => (item.id === group.id ? updated : item)));
+      // Los ejercicios muestran el nombre del grupo y el orden por nombre puede cambiar.
+      reloadExercises();
+      reloadGroupPage();
       notify(`Se renombró el grupo a ${updated.nombre}.`);
       return true;
     } catch (requestError) {
@@ -234,14 +230,9 @@ export function useExercises() {
     try {
       await deleteMuscleGroup(group.id);
       setGroups((current) => current.filter((item) => item.id !== group.id));
-      setExercises((current) =>
-        current.map((exercise) => ({
-          ...exercise,
-          muscleGroups: exercise.muscleGroups?.filter((item) => item.id !== group.id),
-        })),
-      );
       if (String(group.id) === groupId) setGroupId("");
-      updateGroupPage((items) => items.filter((item) => item.id !== group.id), -1);
+      reloadExercises();
+      reloadAfterDelete(groupList, groupPage.items.length, reloadGroupPage);
       notify(`Se eliminó el grupo ${group.nombre}.`);
     } catch (requestError) {
       setSuccess("");

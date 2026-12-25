@@ -23,9 +23,22 @@ export function useWorkoutHistory() {
   const [sort, order] = sortValue.split(":");
   const debouncedSearch = useDebounce(search);
   const query = debouncedSearch.trim();
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+
+  // La página vuelve a 1 cuando cambia el texto ya retrasado (no al tipear): una sola
+  // consulta por búsqueda, también desde otra página.
+  const [pageQuery, setPageQuery] = useState(query);
+  if (pageQuery !== query) {
+    setPageQuery(query);
+    setPage(1);
+  }
+
+  // "Cargando" mientras la última consulta pedida no respondió. Se deriva de los
+  // parámetros: nunca queda encendido sin una consulta en curso.
+  const requestKey = JSON.stringify([query, sort, order, page, from, to, reloadKey]);
+  const [loadedKey, setLoadedKey] = useState(null);
+  const loading = loadedKey !== requestKey;
 
   useEffect(() => {
     let active = true;
@@ -41,48 +54,32 @@ export function useWorkoutHistory() {
         if (active) setError(requestError.message);
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setLoadedKey(requestKey);
       });
 
     return () => {
       active = false;
     };
-  }, [query, sort, order, page, from, to, reloadKey]);
+  }, [query, sort, order, page, from, to, reloadKey, requestKey]);
 
-  // Cada cambio de página o filtro dispara una nueva carga.
-  const changePage = useCallback((value) => {
-    setLoading(true);
-    setPage(value);
-  }, []);
-
-  // Cambiar un filtro vuelve a la primera página.
+  // Cambiar una fecha o el orden vuelve a la primera página. La búsqueda viaja con el
+  // texto retrasado 300 ms (setSearch) y vuelve a la página 1 cuando ese texto cambia.
   const changeFrom = useCallback((value) => {
-    setLoading(true);
     setFrom(value);
     setPage(1);
   }, []);
 
-  // La búsqueda viaja al backend con el texto retrasado 300 ms y vuelve a la página 1.
-  const changeSearch = useCallback((value) => {
-    setSearch(value);
-    setPage(1);
-  }, []);
-
-  // Cambiar el orden vuelve a la página 1.
   const changeSort = useCallback((value) => {
-    setLoading(true);
     setSortValue(value);
     setPage(1);
   }, []);
 
   const changeTo = useCallback((value) => {
-    setLoading(true);
     setTo(value);
     setPage(1);
   }, []);
 
   function clearFilters() {
-    setLoading(true);
     setFrom("");
     setTo("");
     setSearch("");
@@ -107,7 +104,6 @@ export function useWorkoutHistory() {
     try {
       await deleteWorkout(workout.id);
       // Si era el único de la página, se vuelve a la anterior.
-      setLoading(true);
       if (workouts.length === 1 && page > 1) {
         setPage(page - 1);
       } else {
@@ -122,13 +118,13 @@ export function useWorkoutHistory() {
     sortValue,
     setSort: changeSort,
     search,
-    setSearch: changeSearch,
+    setSearch,
     query,
     fetchForExport,
     workouts,
     pagination,
     page,
-    setPage: changePage,
+    setPage,
     from,
     setFrom: changeFrom,
     to,
