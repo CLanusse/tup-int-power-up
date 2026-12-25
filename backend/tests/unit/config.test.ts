@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getCorsOrigins, getJwtSecret } from '../../src/config/env';
+import { getCorsOrigins, getFrontendUrl, getJwtSecret } from '../../src/config/env';
 import { assertDateOrder, parseOptionalDate } from '../../src/utils/dates';
 
 describe('JWT_SECRET', () => {
@@ -39,6 +39,18 @@ describe('CORS_ORIGIN', () => {
     expect((previews as RegExp).test('https://tup-int-power-up-git-dev-clanusse.vercel.app')).toBe(true);
     expect((previews as RegExp).test('https://otro-sitio.vercel.app')).toBe(false);
     expect((previews as RegExp).test('https://tup-int-power-up-x.vercel.app.evil.com')).toBe(false);
+  });
+});
+
+describe('FRONTEND_URL', () => {
+  it('usa la variable si está definida, sin barra final', () => {
+    expect(getFrontendUrl({ FRONTEND_URL: 'https://powerup.vercel.app/' })).toBe('https://powerup.vercel.app');
+  });
+
+  it('si falta, toma el primer origen de CORS', () => {
+    expect(getFrontendUrl({ CORS_ORIGIN: 'http://localhost:5173, https://x.vercel.app' })).toBe(
+      'http://localhost:5173'
+    );
   });
 });
 
