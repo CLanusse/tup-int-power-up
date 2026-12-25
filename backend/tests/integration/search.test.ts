@@ -8,28 +8,6 @@ import { api, bearer, createGlobalCatalog, createUser, createWorkout } from '../
  */
 const names = (items: { nombre: string }[]) => items.map((item) => item.nombre);
 
-describe('búsqueda de planes', () => {
-  it('busca planes por nombre y filtra por estado', async () => {
-    const ana = await createUser();
-    await TrainingProgram.create({ nombre: 'Fuerza base', userId: ana.user.id, estado: 'finalizado' });
-    await TrainingProgram.create({ nombre: 'Definición', userId: ana.user.id, estado: 'pausado' });
-    await TrainingProgram.create({ nombre: 'Fuerza máxima', userId: null, estado: 'activo' });
-
-    const fuerza = await api().get('/api/training-programs').query({ q: 'fuerza' }).set(bearer(ana.token)).expect(200);
-    expect(names(fuerza.body.trainingPrograms).sort()).toEqual(['Fuerza base', 'Fuerza máxima']);
-
-    const definicion = await api().get('/api/training-programs').query({ q: 'definicion' }).set(bearer(ana.token));
-    expect(names(definicion.body.trainingPrograms)).toEqual(['Definición']);
-
-    const finalizados = await api()
-      .get('/api/training-programs')
-      .query({ estado: 'finalizado' })
-      .set(bearer(ana.token))
-      .expect(200);
-    expect(names(finalizados.body.trainingPrograms)).toEqual(['Fuerza base']);
-  });
-});
-
 describe('búsqueda de ejercicios', () => {
   async function setup() {
     const catalog = await createGlobalCatalog();
@@ -100,6 +78,28 @@ describe('búsqueda de rutinas', () => {
 
     const response = await api().get('/api/workout-templates').query({ q: 'gluteos' }).set(bearer(ana.token)).expect(200);
     expect(names(response.body.workoutTemplates).sort()).toEqual(['Glúteos y core', 'Piernas y gluteos']);
+  });
+});
+
+describe('búsqueda de planes', () => {
+  it('busca planes por nombre y filtra por estado', async () => {
+    const ana = await createUser();
+    await TrainingProgram.create({ nombre: 'Fuerza base', userId: ana.user.id, estado: 'finalizado' });
+    await TrainingProgram.create({ nombre: 'Definición', userId: ana.user.id, estado: 'pausado' });
+    await TrainingProgram.create({ nombre: 'Fuerza máxima', userId: null, estado: 'activo' });
+
+    const fuerza = await api().get('/api/training-programs').query({ q: 'fuerza' }).set(bearer(ana.token)).expect(200);
+    expect(names(fuerza.body.trainingPrograms).sort()).toEqual(['Fuerza base', 'Fuerza máxima']);
+
+    const definicion = await api().get('/api/training-programs').query({ q: 'definicion' }).set(bearer(ana.token));
+    expect(names(definicion.body.trainingPrograms)).toEqual(['Definición']);
+
+    const finalizados = await api()
+      .get('/api/training-programs')
+      .query({ estado: 'finalizado' })
+      .set(bearer(ana.token))
+      .expect(200);
+    expect(names(finalizados.body.trainingPrograms)).toEqual(['Fuerza base']);
   });
 });
 

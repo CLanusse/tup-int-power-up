@@ -120,7 +120,7 @@ describe("Ejercicios: búsqueda y filtros en el backend", () => {
   });
 });
 
-describe("Rutinas y Planes: búsqueda en el backend", () => {
+describe("Rutinas: búsqueda en el backend", () => {
   it("busca rutinas con q", async () => {
     const requests = registrar("*/api/workout-templates", (params) =>
       HttpResponse.json({ workoutTemplates: params.get("q") ? [rutinas[0]] : rutinas }),
@@ -131,6 +131,25 @@ describe("Rutinas y Planes: búsqueda en el backend", () => {
     await user.type(screen.getByLabelText("Buscar rutina"), "piernas");
 
     await waitFor(() => expect(requests.at(-1)).toMatchObject({ q: "piernas", page: "1" }));
+  });
+});
+
+describe("Planes: búsqueda, orden, paginación y exportación en el backend", () => {
+  it("escribir rápido dispara una sola consulta con q", async () => {
+    const requests = registrar("*/api/training-programs", () =>
+      HttpResponse.json({ trainingPrograms: [programa] }),
+    );
+    const { user } = renderizarApp("/planes");
+
+    await screen.findAllByText(programa.nombre);
+    await user.type(screen.getByLabelText("Buscar plan"), "hiper");
+
+    await waitFor(() => expect(requests.filter((params) => params.q)).toHaveLength(1));
+    // Pasado el debounce no llega ninguna consulta más.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(requests.filter((params) => params.q)).toEqual([
+      { q: "hiper", sort: "createdAt", order: "desc", page: "1", limit: "10" },
+    ]);
   });
 
   it("busca planes y filtra por estado", async () => {
@@ -146,6 +165,66 @@ describe("Rutinas y Planes: búsqueda en el backend", () => {
     await waitFor(() =>
       expect(requests.at(-1)).toMatchObject({ q: "fuerza", estado: "finalizado", page: "1" }),
     );
+  });
+
+  it("el orden y la página viajan como parámetros", async () => {
+    const requests = registrar("*/api/training-programs", (params) =>
+      HttpResponse.json({
+        trainingPrograms: [programa],
+        pagination: { page: Number(params.get("page")), limit: 10, total: 23, totalPages: 3 },
+      }),
+    );
+    const { user } = renderizarApp("/planes");
+
+    expect(await screen.findByText("Página 1 de 3 · 23 registros")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Ordenar"), "nombre:asc");
+    await waitFor(() =>
+      expect(requests.at(-1)).toMatchObject({ sort: "nombre", order: "asc", page: "1" }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Página siguiente" }));
+    await waitFor(() =>
+      expect(requests.at(-1)).toMatchObject({ sort: "nombre", order: "asc", page: "2" }),
+    );
+  });
+
+  it("exporta a CSV los resultados filtrados y, con Todo, sin filtros", async () => {
+    const blobs = interceptarDescarga();
+    const global = {
+      ...programa,
+      id: 41,
+      nombre: "Fuerza global",
+      userId: null,
+      estado: "finalizado",
+      objetivo: null,
+      fechaInicio: null,
+    };
+    const requests = registrar("*/api/training-programs", (params) =>
+      HttpResponse.json({
+        trainingPrograms: params.get("estado") ? [global] : [programa, global],
+      }),
+    );
+    const { user } = renderizarApp("/planes");
+
+    await screen.findAllByText(programa.nombre);
+    await user.selectOptions(screen.getByLabelText("Filtrar estado"), "finalizado");
+    await user.click(screen.getByRole("button", { name: "Exportar" }));
+    await user.click(screen.getByRole("button", { name: "Exportar resultados en CSV" }));
+
+    await waitFor(() => expect(blobs).toHaveLength(1));
+    const filtrado = await blobs[0].text();
+    expect(filtrado).toContain("Nombre;Tipo;Estado;Inicio;Fin;Objetivo");
+    expect(filtrado).toContain("Fuerza global;Global;Finalizado;;;");
+    expect(filtrado).not.toContain("Hipertrofia base");
+    // Exportar no pagina: pide todos los resultados con el mismo filtro y orden.
+    expect(requests.at(-1)).toEqual({ sort: "createdAt", order: "desc", estado: "finalizado" });
+
+    await user.click(screen.getByRole("button", { name: "Exportar" }));
+    await user.click(screen.getByRole("button", { name: "Exportar todo en CSV" }));
+
+    await waitFor(() => expect(blobs).toHaveLength(2));
+    expect(requests.at(-1)).toEqual({});
+    expect(await blobs[1].text()).toContain("Hipertrofia base;Personal;Activo;");
   });
 });
 

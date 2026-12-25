@@ -306,7 +306,7 @@ textarea:focus {
 }
 .filter-bar {
   display: grid;
-  grid-template-columns: 1fr 230px 230px;
+  grid-template-columns: 1fr repeat(3, minmax(160px, 210px));
   gap: 12px;
   margin-bottom: 20px;
 }
@@ -832,9 +832,14 @@ a.icon-button,
   color: var(--accent-strong);
 }
 .history-filters {
-  grid-template-columns: repeat(2, minmax(150px, 220px)) auto;
+  grid-template-columns: minmax(220px, 1fr) repeat(2, minmax(150px, 200px)) auto auto;
   align-items: end;
   justify-content: start;
+}
+.history-search svg {
+  top: 14px;
+  left: 13px;
+  right: auto;
 }
 .pagination {
   display: flex;
