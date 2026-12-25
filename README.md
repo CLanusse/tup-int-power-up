@@ -1,6 +1,6 @@
-# PowerUp · Entrega 1: prototipo del frontend
+# PowerUp
 
-Aplicación web para planificar, registrar y seguir entrenamientos físicos.
+Aplicación web fullstack para planificar, registrar y seguir entrenamientos físicos.
 
 **Trabajo Final Integrador · Tecnicatura Universitaria en Programación · Grupo 8**
 
@@ -10,53 +10,31 @@ Aplicación web para planificar, registrar y seguir entrenamientos físicos.
 | Vladimir Kozik  | 23024  |
 | Jano Rodríguez  | 22996  |
 
-> **Alcance de esta entrega.** Es el frontend completo de PowerUp (React + Vite) funcionando
-> **sin backend**. Toda la API REST está simulada en el navegador con
-> [MSW (Mock Service Worker)](https://mswjs.io): cada pantalla hace requests HTTP reales a `/api/...`
-> y un Service Worker las responde con el mismo contrato que tendrá la API definitiva (rutas,
-> cuerpos, códigos de estado, mensajes de error, JWT y permisos). El backend con Node.js, Express,
-> TypeScript y PostgreSQL corresponde a la siguiente entrega.
-
 ## Enlaces
 
-| Recurso                 | URL                                          |
-| ----------------------- | -------------------------------------------- |
-| Prototipo (Vercel)      | https://tup-int-power-up.vercel.app          |
-| Tablero Kanban (Trello) | https://trello.com/b/E1dQvGQA/powerup        |
-| Repositorio (GitHub)    | https://github.com/CLanusse/tup-int-power-up |
+| Servicio           | URL                                  |
+| ------------------ | ------------------------------------ |
+| Frontend (Vercel)  | https://power-app.online             |
+| API (Vercel)       | https://api.power-app.online/api     |
+| Health de la API   | https://api.power-app.online/api/health |
+| Tablero Kanban     | https://trello.com/b/E1dQvGQA/powerup |
+| Datos de prueba    | [docs/datos-de-prueba.md](docs/datos-de-prueba.md) |
+| Diagrama entidad-relación | [docs/der.md](docs/der.md) |
+| Colección de Postman | [docs/PowerUp.postman_collection.json](docs/PowerUp.postman_collection.json) (+ environments local y producción) |
 
 ## Índice
 
-- [Cómo probar el prototipo](#cómo-probar-el-prototipo)
 - [Funcionalidades](#funcionalidades)
 - [Perfiles y permisos](#perfiles-y-permisos)
-- [Cómo funciona la API simulada](#cómo-funciona-la-api-simulada)
+- [Arquitectura](#arquitectura)
+- [Modelo de datos](#modelo-de-datos)
+- [Listados: búsqueda, orden, paginación y exportación](#listados-búsqueda-orden-paginación-y-exportación)
 - [Ejecución local](#ejecución-local)
+- [Cuentas de prueba](#cuentas-de-prueba)
 - [Testing](#testing)
-- [API REST simulada](#api-rest-simulada)
+- [API REST](#api-rest)
 - [Despliegue](#despliegue)
-- [Próxima entrega: backend real](#próxima-entrega-backend-real)
 - [Decisiones técnicas](#decisiones-técnicas)
-- [Organización del trabajo](#organización-del-trabajo)
-
-## Cómo probar el prototipo
-
-1. Abrir el prototipo (enlace de Vercel o `npm run dev`).
-2. Entrar con una cuenta de prueba, o registrar una cuenta nueva:
-
-   | Cuenta | Email               | Contraseña   | Contenido                                                        |
-   | ------ | ------------------- | ------------ | ---------------------------------------------------------------- |
-   | Demo   | `demo@powerup.com`  | `Demo1234!`  | Plan de 4 semanas en curso, con progresión de cargas y RPE/RIR   |
-   | Admin  | `admin@powerup.com` | `Admin1234!` | Administración del catálogo global y de los roles de las cuentas |
-
-3. Los datos se guardan en el navegador (`localStorage`): sobreviven a recargas y al cierre de
-   sesión. El botón **Restablecer datos de ejemplo** de la pantalla de acceso vuelve al estado
-   inicial.
-
-Las fechas de la cuenta demo se calculan a partir de la semana actual: la semana en curso es la
-cuarta del plan y solo hay entrenamientos en días que ya pasaron. La última sesión del plan nunca se
-carga como hecha, así que, cualquier día de la semana, la demo muestra un plan en curso con una
-próxima sesión para registrar.
 
 ## Funcionalidades
 
@@ -64,9 +42,12 @@ Cada módulo corresponde a una sección de la propuesta técnica.
 
 ### Acceso y cuenta (3.1)
 
-- Registro, inicio y cierre de sesión con JWT (vigencia de 24 h).
-- Rutas protegidas; si la sesión vence, la aplicación vuelve al login.
+- Registro con Google reCAPTCHA y verificación del correo con un código de 6 dígitos (vence a los 15 minutos, 5 intentos).
+- Inicio de sesión con reCAPTCHA y JWT (vigencia de 24 h). Una cuenta sin verificar no puede entrar hasta confirmar el código.
+- Recuperación de contraseña con un link por correo (vence a los 30 minutos y sirve una sola vez).
+- Rutas protegidas en el frontend y en la API.
 - Consulta y edición del perfil (nombre y correo) y cambio de contraseña.
+- Si la sesión vence, la aplicación vuelve al login automáticamente.
 
 ### Dashboard (3.2)
 
@@ -78,13 +59,14 @@ Cada módulo corresponde a una sección de la propuesta técnica.
 ### Ejercicios y grupos musculares (3.3)
 
 - Catálogo global precargado y recursos personales de cada usuario.
-- Búsqueda (sin distinguir mayúsculas ni acentos) y filtros por dificultad y grupo muscular.
+- Búsqueda en la base (sin distinguir mayúsculas ni acentos) y filtros por dificultad y grupo muscular.
 - Alta, edición y baja de ejercicios personales asociados a grupos musculares.
 - Gestión de grupos musculares personales, con control de nombres duplicados.
 
 ### Rutinas (3.4)
 
 - Rutinas reutilizables con ejercicios ordenados y parámetros objetivo: repeticiones, peso, RIR y RPE.
+- La rutina y sus ejercicios se guardan en una única operación transaccional.
 - Rutinas generales de PowerUp disponibles para todos.
 
 ### Planes de entrenamiento (3.5)
@@ -99,144 +81,330 @@ Cada módulo corresponde a una sección de la propuesta técnica.
 - Entrenamientos libres, basados en una rutina o vinculados a una sesión del plan.
 - Series con ejercicio, repeticiones, peso y, opcionalmente, RIR y RPE.
 - Registro retroactivo con fecha y hora (no se permiten fechas futuras).
-- Historial paginado y filtrable por fechas; detalle con series por ejercicio y 1RM estimado.
+- Historial completo paginado y filtrable por fechas.
+- Detalle de cada entrenamiento: resumen, series agrupadas por ejercicio, 1RM estimado, edición y baja.
 
 ### Progreso (3.7)
 
 - Indicadores del período: volumen, entrenamientos, series y RPE promedio.
-- Evolución del peso máximo y del 1RM estimado por ejercicio (Chart.js).
+- Evolución del peso máximo y del 1RM estimado por ejercicio.
 - Volumen por día y volumen por grupo muscular.
 
 ### Administración
 
-- Gestión de roles de las cuentas (exclusiva del administrador).
+- Alta, edición, baja y cambio de rol de las cuentas (exclusivo del administrador), con búsqueda por nombre o email y filtro por rol.
 - El administrador mantiene el catálogo global: ejercicios, grupos musculares, rutinas y planes.
 
 ## Perfiles y permisos
 
-| Perfil      | Puede                                                                                              |
-| ----------- | -------------------------------------------------------------------------------------------------- |
-| **Usuario** | Consultar los recursos generales y administrar sus recursos personales, entrenamientos y métricas. |
-| **Admin**   | Todo lo anterior, además de crear y modificar recursos globales y asignar roles a otras cuentas.   |
+| Perfil      | Puede                                                                                                    |
+| ----------- | -------------------------------------------------------------------------------------------------------- |
+| **Usuario** | Consultar los recursos generales y administrar sus recursos personales, entrenamientos y métricas.       |
+| **Admin**   | Todo lo anterior, además de crear y modificar recursos globales y asignar roles a otras cuentas.          |
 
 ```txt
 userId = null      recurso global (catálogo PowerUp)
 userId = <id>      recurso personal de ese usuario
 ```
 
-La API simulada aplica estas reglas igual que lo hará el backend:
+Reglas:
 
 - **Lectura:** cada usuario ve los recursos globales y los propios. Un recurso personal ajeno responde `404`, para no revelar que existe.
-- **Escritura:** el propietario modifica lo suyo. Los recursos globales solo los modifica un admin (en otro caso, `403`).
-- **Coherencia:** un recurso global solo puede referenciar recursos globales (por ejemplo, una rutina global no puede incluir un ejercicio personal).
+- **Escritura:** el propietario modifica lo suyo. Los recursos globales solo los modifica un admin (en otro caso responde `403`).
+- **Coherencia:** un recurso global solo puede referenciar recursos globales. Por ejemplo, una rutina global no puede incluir un ejercicio personal.
 - **Privacidad:** los entrenamientos y las métricas son siempre del usuario. El admin solo ve, de cada cuenta, la cantidad de entrenamientos.
+- El rol se consulta en la base en cada request: un cambio de rol tiene efecto inmediato.
 - Toda cuenta nueva se registra como `usuario`; el rol nunca se toma del body.
 
-En el frontend, la interfaz usa la misma política ([`src/utils/permissions.js`](frontend/src/utils/permissions.js)) para mostrar u ocultar acciones.
+La política está centralizada en [`backend/src/utils/permissions.ts`](backend/src/utils/permissions.ts) y tiene tests unitarios.
 
-## Cómo funciona la API simulada
+## Arquitectura
+
+Arquitectura cliente-servidor con una API REST.
 
 ```txt
-Navegador
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│ page → hook → service → fetch("/api/...")                                        │
-│                               │  HTTP real (visible en DevTools → Network)       │
-│                               ▼                                                  │
-│                 Service Worker de MSW (public/mockServiceWorker.js)              │
-│                               │                                                  │
-│                               ▼                                                  │
-│      handlers (src/mocks/handlers) → reglas de negocio → base simulada           │
-│      auth · catálogo · rutinas · planes        (memoria + localStorage)          │
-│      entrenamientos · métricas · usuarios                                        │
-└──────────────────────────────────────────────────────────────────────────────────┘
+Frontend (React + Vite)                        Backend (Node.js + Express + TypeScript)
+page → hook → service → fetch  ── HTTP/JSON ──▶ route → middlewares/validators → controller
+                                                   → service → repository → Sequelize → PostgreSQL
 ```
 
-- **El código de la aplicación no sabe que la API es simulada.** Las páginas, hooks y servicios son
-  los definitivos: usan `fetch`, envían el token en `Authorization: Bearer <token>` y manejan los
-  errores por código HTTP. Pasar al backend real es cambiar una variable de entorno.
-- **Mismo contrato que la API definitiva:** rutas, formato de las respuestas (`{ exercises }`,
-  `{ workouts, pagination }`, etc.), códigos `400/401/403/404/409` y errores con el formato
-  `{ error, details: [{ field, message }] }`.
-- **Reglas de negocio reales:** validaciones por campo, permisos por propietario, integridad del
-  historial (no se borra un ejercicio con series registradas), cumplimiento de planes y métricas
-  calculadas con las mismas fórmulas.
-- **JWT simulado:** el token tiene la forma de un JWT (cabecera, payload y firma) y vence a las 24 h.
-- **Latencia simulada** (300 ms por defecto) para que se vean los estados de carga.
+| Capa del backend | Responsabilidad                                                                 |
+| ---------------- | ------------------------------------------------------------------------------- |
+| `routes`         | Método, URL, autenticación, rol requerido y validadores                         |
+| `middlewares`    | JWT, roles, rate limit, validación y manejo centralizado de errores             |
+| `validators`     | Reglas de `express-validator` para body, params y query                         |
+| `controllers`    | Traducen `req`/`res` y delegan en los servicios                                 |
+| `services`       | Reglas de negocio, permisos, transacciones y cálculos                           |
+| `repositories`   | Consultas con Sequelize                                                         |
+| `models`         | Tablas y asociaciones                                                           |
+| `utils`          | Funciones puras: permisos, métricas, fechas                                     |
 
-| Archivo / carpeta           | Responsabilidad                                                     |
-| --------------------------- | ------------------------------------------------------------------- |
-| `src/mocks/browser.js`      | Inicia el Service Worker antes de renderizar la app                 |
-| `src/mocks/handlers/`       | Un archivo por recurso de la API                                    |
-| `src/mocks/http.js`         | Autenticación (JWT), validación, latencia y formato de errores      |
-| `src/mocks/domain/`         | Política de permisos y fórmulas de métricas (funciones puras)       |
-| `src/mocks/data/seed.js`    | Datos iniciales: catálogo, plan global, cuenta demo y admin         |
-| `src/mocks/data/db.js`      | Tablas en memoria, persistencia en `localStorage` y serialización   |
-| `src/components/Prototype/` | Aviso de prototipo con las cuentas de prueba y el botón de reinicio |
+### Tecnologías
+
+| Tecnología                         | Uso                                                 |
+| ---------------------------------- | --------------------------------------------------- |
+| React 19, React Router, Vite       | Interfaz y navegación                               |
+| CSS                                | Estilos                                             |
+| Chart.js                           | Gráficos de progreso                                |
+| Node.js, Express, TypeScript       | API REST                                            |
+| Sequelize, PostgreSQL              | Persistencia                                        |
+| JWT, bcryptjs                      | Autenticación y contraseñas                         |
+| express-validator, helmet, express-rate-limit | Validación y seguridad                   |
+| Vitest, Supertest, Testing Library, MSW, Playwright | Testing                            |
+| Docker, Docker Compose             | Entorno local                                       |
+| GitHub Actions                     | Integración continua                                |
+| Vercel, Neon, Resend, reCAPTCHA    | Despliegue, base gestionada, correo y captcha       |
+
+### Estructura del repositorio
+
+```txt
+.
+├── .github/workflows/         integración continua y "Reiniciar demo"
+├── backend/
+│   ├── migrations/            esquema de la base (sequelize-cli)
+│   ├── api/                   entrada de la API en Vercel
+│   ├── seeders/               catálogo global, plan, cuentas y datos de demostración
+│   ├── scripts/               utilidades (base de tests, reset, migraciones en Vercel)
+│   ├── src/                   código de la API
+│   └── tests/                 unit/ e integration/ (Vitest)
+├── frontend/
+│   ├── src/                   código de la interfaz y tests (Vitest)
+│   └── e2e/                   tests end-to-end (Playwright)
+├── docs/                      datos de prueba, DER y colección de Postman
+└── docker-compose.yml
+```
+
+## Modelo de datos
+
+```mermaid
+erDiagram
+    USER ||--o{ EXERCISE : "crea (personal)"
+    USER ||--o{ MUSCLE_GROUP : "crea (personal)"
+    USER ||--o{ WORKOUT_TEMPLATE : "crea (personal)"
+    USER ||--o{ TRAINING_PROGRAM : "crea (personal)"
+    USER ||--o{ WORKOUT : registra
+    EXERCISE }o--o{ MUSCLE_GROUP : "exercise_muscle_groups"
+    WORKOUT_TEMPLATE ||--o{ WORKOUT_TEMPLATE_EXERCISE : contiene
+    EXERCISE ||--o{ WORKOUT_TEMPLATE_EXERCISE : "se planifica en"
+    TRAINING_PROGRAM ||--o{ PROGRAM_WEEK : "se divide en"
+    PROGRAM_WEEK ||--o{ SCHEDULED_WORKOUT : programa
+    WORKOUT_TEMPLATE ||--o{ SCHEDULED_WORKOUT : "se usa en"
+    SCHEDULED_WORKOUT |o--o{ WORKOUT : "se cumple con"
+    WORKOUT_TEMPLATE |o--o{ WORKOUT : "se basa en"
+    WORKOUT ||--o{ WORKOUT_SET : contiene
+    EXERCISE ||--o{ WORKOUT_SET : "se registra en"
+
+    USER { int id string nombre string email string password string rol }
+    EXERCISE { int id string nombre string dificultad int userId "null = global" }
+    WORKOUT_TEMPLATE_EXERCISE { int orden int repeticiones float peso int rirObjetivo float rpeObjetivo }
+    WORKOUT { int id datetime timestamp string nombre int scheduledWorkoutId "opcional" }
+    WORKOUT_SET { int repeticiones float peso int rir float rpe }
+```
+
+| Entidad                   | Responsabilidad                                     |
+| ------------------------- | --------------------------------------------------- |
+| `User`                    | Cuenta, rol y propietario de los recursos personales |
+| `Exercise`                | Ejercicio global o personal                          |
+| `MuscleGroup`             | Grupo muscular global o personal                     |
+| `WorkoutTemplate`         | Rutina reutilizable                                  |
+| `WorkoutTemplateExercise` | Ejercicio planificado con sus objetivos              |
+| `TrainingProgram`         | Plan de varias semanas                               |
+| `ProgramWeek`             | Semana del plan (normal o de descarga)               |
+| `ScheduledWorkout`        | Sesión programada que usa una rutina                 |
+| `Workout`                 | Entrenamiento realizado                              |
+| `WorkoutSet`              | Serie realizada                                      |
+
+**Integridad del historial:** borrar un ejercicio con series registradas, o una rutina programada en un plan, responde `409` con una explicación. La base también lo impide (claves foráneas `NO ACTION`). Borrar un plan o una rutina conserva los entrenamientos realizados: el vínculo pasa a `null`.
+
+## Listados: búsqueda, orden, paginación y exportación
+
+Todos los listados (Planes, Ejercicios, Grupos musculares, Rutinas, Historial y Usuarios) tienen búsqueda, orden y paginación resueltos en la base de datos, y su formulario de alta, edición y baja. El texto, los filtros, el orden y la página viajan como parámetros (`?q=`, los filtros de cada tabla, `sort`, `order`, `page` y `limit`): la vista nunca filtra, ordena ni corta el listado completo en el navegador. El buscador espera 300 ms sin cambios antes de consultar (hook `useDebounce`), así escribir rápido dispara una sola consulta. La búsqueda no distingue mayúsculas ni acentos (extensión `unaccent` de PostgreSQL). Las páginas son de 10 registros (8 en el gestor de grupos musculares).
+
+Cada tabla exporta a **PDF** (jsPDF, cargado recién al exportar) y **CSV** (UTF-8 con BOM y separador `;`, para Excel en español): "Resultados" con los filtros activos o "Todo" sin filtros. Los datos se piden siempre al backend; en Historial se recorren todas las páginas.
+
+| Tabla | Quién | Filtros | Orden (`sort`) | Columnas exportadas |
+| --- | --- | --- | --- | --- |
+| Planes | todos | `q` (nombre), `estado` | nombre, estado, fechaInicio, createdAt | nombre, tipo, estado, inicio, fin, objetivo |
+| Ejercicios | todos | `q` (nombre o descripción), `dificultad`, `muscleGroupId` | nombre, dificultad, createdAt | nombre, grupos, dificultad, tipo, descripción |
+| Grupos musculares | todos | `q` (nombre) | nombre, createdAt | — |
+| Rutinas | todos | `q` (nombre) | nombre, tiempoEstimado, createdAt | nombre, tipo, ejercicios, grupo, dificultad, duración, descripción |
+| Historial | todos | `q` (nombre), `from`, `to` | timestamp, nombre | fecha, entrenamiento, rutina, grupo, series, volumen |
+| Usuarios | admin | `q` (nombre o email), `rol` | nombre, email, rol, createdAt, workoutCount | nombre, email, rol, verificada, entrenamientos, alta |
+
+Con `page` o `limit` la respuesta incluye `pagination: { page, limit, total, totalPages }`. Sin ninguno de los dos se devuelve el listado completo: lo usan los selectores de los formularios y la exportación.
 
 ## Ejecución local
 
-Requisito: Node.js 20.19 o superior (recomendado 22). No hace falta Docker ni base de datos.
+### Requisitos
+
+- Docker y Docker Compose.
+- Node.js 20.19 o superior (recomendado 22).
+
+### Opción rápida: todo con Docker
 
 ```bash
-cd frontend
-npm ci
-npm run dev          # http://localhost:5173
+docker compose up -d --build      # base, API (con migraciones y seeders) y pgAdmin
+cd frontend && cp sample.env .env && npm ci && npm run dev
 ```
 
-Variables de entorno opcionales (`frontend/.env`, ver [`.env.example`](frontend/.env.example)):
+Al arrancar, el contenedor de la API corre `npm run db:setup` (migraciones y seeders pendientes): la base queda lista para probar. Reiniciarlo no duplica datos. Los correos se imprimen en el log: `docker compose logs -f backend`.
 
-| Variable            | Valor por defecto        | Descripción                                        |
-| ------------------- | ------------------------ | -------------------------------------------------- |
-| `VITE_USE_MOCK_API` | `true`                   | `false` desactiva el mock y usa `VITE_API_URL`     |
-| `VITE_MOCK_DELAY`   | `300`                    | Demora simulada de cada respuesta, en milisegundos |
-| `VITE_API_URL`      | `<origen del front>/api` | URL base de la API                                 |
+### Opción por partes
+
+1. Base de datos:
+
+   ```bash
+   docker compose up -d database
+   ```
+
+2. Backend:
+
+   ```bash
+   cd backend
+   cp sample.env .env
+   npm ci
+   npm run db:setup     # migraciones + seeders
+   npm run dev          # http://localhost:3001/api
+   ```
+
+3. Frontend:
+
+   ```bash
+   cd frontend
+   cp sample.env .env
+   npm ci
+   npm run dev          # http://localhost:5173
+   ```
+
+| Servicio | Dirección                        |
+| -------- | -------------------------------- |
+| Frontend | http://localhost:5173            |
+| API      | http://localhost:3001/api        |
+| Health   | http://localhost:3001/api/health |
+| pgAdmin  | http://localhost:5050 (`admin@admin.com` / `admin`) |
+
+### Variables de entorno
+
+Backend (`backend/.env`):
+
+| Variable                                                  | Descripción                                                                        |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Conexión local                                                                     |
+| `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `DB_SSL`         | Conexión por URL (Neon: *pooled* para la app, directa para migrar)                 |
+| `JWT_SECRET`                                              | Clave de los tokens. **Obligatoria en producción**: sin ella el servidor no inicia |
+| `CORS_ORIGIN`                                             | URL del frontend; admite varias, separadas por coma, y `*` como comodín             |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`                           | Cuenta administradora del seeder (ver abajo)                                       |
+| `EMAIL_TRANSPORT`, `RESEND_API_KEY`, `EMAIL_FROM`         | Correo: `console` en local, `resend` en producción                                 |
+| `FRONTEND_URL`                                            | URL del frontend para el link de recuperación de contraseña                        |
+| `RECAPTCHA_SECRET_KEY`                                    | Clave secreta de reCAPTCHA. Sin ella, fuera de producción, no se exige el captcha  |
+
+Frontend (`frontend/.env`):
+
+| Variable                  | Descripción                                                  |
+| ------------------------- | ------------------------------------------------------------ |
+| `VITE_API_URL`            | URL de la API (por defecto `http://localhost:3001/api`)      |
+| `VITE_RECAPTCHA_SITE_KEY` | Clave pública de reCAPTCHA v2. Sin ella el widget no se muestra |
+
+Los valores de ejemplo están en `backend/sample.env` y `frontend/sample.env`.
+
+No se deben subir archivos `.env`, contraseñas reales, `DATABASE_URL` ni `JWT_SECRET`.
+
+### Reiniciar la base local
+
+```bash
+cd backend && npm run db:reset    # borra la base y la vuelve a crear con datos
+```
+
+## Cuentas de prueba
+
+| Cuenta | Email               | Contraseña   | Contenido                                                       |
+| ------ | ------------------- | ------------ | --------------------------------------------------------------- |
+| Demo   | `demo@powerup.com`  | `Demo1234!`  | Tres planes (uno activo, uno finalizado y uno pausado) y unos 35 entrenamientos en 10 semanas |
+| Admin  | `admin@powerup.com` | `Admin1234!` | Administración del catálogo global y de las cuentas            |
+| Otras  | `*@example.com`     | `Powerup1234!` | 10 cuentas para probar Usuarios (2 sin verificar, 1 admin más) |
+
+El detalle de lo que cargan los seeders y qué probar con cada cuenta está en [docs/datos-de-prueba.md](docs/datos-de-prueba.md).
+
+- Las fechas de la actividad se calculan a partir de la semana actual cada vez que corren los seeders. La última sesión del plan en curso nunca se carga como hecha: la demo siempre tiene una próxima sesión para registrar.
+- En **producción**, la cuenta admin solo se crea si se define `ADMIN_PASSWORD` (y opcionalmente `ADMIN_EMAIL`), para no publicar una contraseña conocida. Si la cuenta ya existe, el seeder solo le asegura el rol.
+- Los seeders quedan registrados en la tabla `SequelizeData`: volver a desplegar o reiniciar el contenedor no los repite.
 
 ## Testing
 
-| Nivel              | Herramientas                        | Ubicación                   | Qué cubre                                                                                    |
-| ------------------ | ----------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------- |
-| Unitario           | Vitest                              | `src/**/*.test.js`          | Fechas locales, líneas de ejercicios, permisos, resúmenes, cliente HTTP                      |
-| Integración        | Vitest, Testing Library, jsdom, MSW | `src/test/integracion`      | Cada pantalla completa con respuestas controladas                                            |
-| Contrato de la API | Vitest, MSW                         | `src/mocks/mockApi.test.js` | Los servicios reales contra la API simulada: auth, permisos, integridad, planes y métricas   |
-| End-to-end         | Playwright                          | `e2e/`                      | Flujos completos en Chromium: registro, catálogo, rutinas, entrenamientos, roles y prototipo |
+| Nivel                  | Herramientas                         | Ubicación                         | Qué cubre                                                                                                                                                          |
+| ---------------------- | ------------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Unitario (backend)     | Vitest, Supertest                    | `backend/tests/unit`              | Fórmulas de métricas, permisos, configuración, traducción de errores, rutas sin base de datos                                                                      |
+| Integración (backend)  | Vitest, Supertest, PostgreSQL        | `backend/tests/integration`       | Cada endpoint contra una base real: autenticación, verificación y recuperación por correo, roles, usuarios, búsquedas, catálogo, rutinas, planes, entrenamientos, métricas y datos de demostración |
+| Unitario (frontend)    | Vitest                               | `frontend/src/**/*.test.js`       | Fechas locales, líneas de ejercicios, permisos, resúmenes, cliente HTTP                                                                                            |
+| Integración (frontend) | Vitest, Testing Library, jsdom, MSW  | `frontend/src/test/integracion`   | Cada pantalla completa con respuestas simuladas: acceso, búsqueda con debounce, exportación y CRUD de usuarios                                                       |
+| End-to-end             | Playwright                           | `frontend/e2e`                    | Flujos reales en el navegador contra la API y la base de tests: alta con código, recuperación, búsquedas y descargas                                                 |
 
 ```bash
-cd frontend
-npm test             # unitarios, integración y contrato
+docker compose up -d database   # requerido por los tests de integración y e2e
+
+cd backend
+npm test                 # unitarios + integración
+npm run test:unit        # solo unitarios (no requieren base)
+npm run coverage         # con cobertura (~95 % de líneas)
+npm run typecheck
+
+cd ../frontend
+npm test
 npm run coverage
 npm run lint
-npm run test:e2e     # levanta Vite en el puerto 5174 con la API simulada
+npm run test:e2e         # levanta API (puerto 4000) y frontend (5174) automáticamente
 ```
 
-GitHub Actions ejecuta lint, formato, tests, build y e2e en cada push y pull request
-([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+- Los tests de integración usan `app_database_test`. Se crea si no existe, se revierten y reaplican todas las migraciones (así también se prueban los `down`) y cada test parte de una base vacía. Un resguardo impide vaciar una base cuyo nombre no termine en `_test`.
+- Los e2e recrean y siembran esa misma base: no conviene correrlos a la vez que la integración del backend. En modo test los correos quedan en memoria y `GET /api/test/last-email?to=` devuelve el último (esa ruta no existe fuera de los tests).
+- GitHub Actions ejecuta todo en cada push y pull request ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
-## API REST simulada
+## API REST
 
-Base: `/api`. Las rutas privadas requieren `Authorization: Bearer <token>`.
+Base: `http://localhost:3001/api`. Las rutas privadas requieren `Authorization: Bearer <token>`.
 
-| Recurso              | Endpoints                                                                                                                                        |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Health               | `GET /health`                                                                                                                                    |
-| Auth                 | `POST /auth/register`, `POST /auth/login`, `GET /auth/perfil`, `PUT /auth/perfil`, `PUT /auth/password`                                          |
-| Usuarios (admin)     | `GET /users`, `PATCH /users/:id/rol`                                                                                                             |
-| Ejercicios           | `GET /exercises[?muscleGroupId=]`, `POST /exercises`, `GET`/`PUT`/`DELETE /exercises/:id`                                                        |
-| Grupos musculares    | `GET`, `POST /muscle-groups`; `GET`, `PUT`, `DELETE /muscle-groups/:id`                                                                          |
-| Rutinas              | `GET`, `POST /workout-templates`; `GET`, `PUT`, `DELETE /workout-templates/:id`                                                                  |
-| Ejercicios de rutina | `GET /workout-template-exercises?workoutTemplateId=`, `POST`; `GET`, `PUT`, `DELETE /:id`                                                        |
-| Planes               | `GET`, `POST /training-programs`; `GET`, `PUT`, `DELETE /training-programs/:id`                                                                  |
-| Semanas              | `GET /program-weeks?trainingProgramId=`, `POST`; `GET`, `PUT`, `DELETE /program-weeks/:id`                                                       |
-| Sesiones             | `GET /scheduled-workouts?programWeekId=`, `POST`; `GET`, `PUT`, `DELETE /scheduled-workouts/:id`                                                 |
-| Entrenamientos       | `GET /workouts?page=&limit=&from=&to=`, `POST /workouts`; `GET`, `PUT`, `DELETE /workouts/:id`                                                   |
-| Métricas             | `GET /metrics/summary`, `/activity-heatmap`, `/exercise-progress?exerciseId=`, `/muscle-group-volume`, `/program-adherence[?trainingProgramId=]` |
+| Recurso            | Endpoints                                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Health             | `GET /health`                                                                                               |
+| Auth               | `POST /auth/register`, `POST /auth/login`, `POST /auth/verify-email`, `POST /auth/resend-verification`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `GET`/`PUT /auth/perfil`, `PUT /auth/password` |
+| Usuarios (admin)   | `GET /users[?q=&rol=]`, `POST /users`, `GET`/`PUT`/`DELETE /users/:id`, `PATCH /users/:id/rol`              |
+| Ejercicios         | `GET /exercises[?q=&dificultad=&muscleGroupId=]`, `POST /exercises`, `GET`/`PUT`/`DELETE /exercises/:id`    |
+| Grupos musculares  | `GET`, `POST /muscle-groups`; `GET`, `PUT`, `DELETE /muscle-groups/:id`                                     |
+| Rutinas            | `GET /workout-templates[?q=]`, `POST`; `GET`, `PUT`, `DELETE /workout-templates/:id`                        |
+| Ejercicios de rutina | `GET /workout-template-exercises?workoutTemplateId=`, `POST`; `GET`, `PUT`, `DELETE /:id`                 |
+| Planes             | `GET /training-programs[?q=&estado=]`, `POST`; `GET`, `PUT`, `DELETE /training-programs/:id`                |
+| Semanas            | `GET /program-weeks?trainingProgramId=`, `POST`; `GET`, `PUT`, `DELETE /program-weeks/:id`                  |
+| Sesiones           | `GET /scheduled-workouts?programWeekId=`, `POST`; `GET`, `PUT`, `DELETE /scheduled-workouts/:id`            |
+| Entrenamientos     | `GET /workouts?q=&page=&limit=&from=&to=`, `POST /workouts`; `GET`, `PUT`, `DELETE /workouts/:id`           |
+| Métricas           | `GET /metrics/summary`, `/activity-heatmap`, `/exercise-progress?exerciseId=`, `/muscle-group-volume`, `/program-adherence[?trainingProgramId=]` |
 
-- Las métricas aceptan `from` y `to` (ISO 8601). `activity-heatmap` acepta además `tz` (zona horaria IANA).
+- Los listados aceptan `sort`, `order` (`asc` | `desc`), `page` y `limit` (1 a 100). Ver [Listados](#listados-búsqueda-orden-paginación-y-exportación).
+- Las métricas aceptan `from` y `to` (ISO 8601). `activity-heatmap` acepta además `tz` (zona horaria IANA, por ejemplo `America/Argentina/Buenos_Aires`).
 - Un admin crea recursos globales enviando `"global": true` en el `POST` de ejercicios, grupos, rutinas y planes.
+- `register`, `login` y `forgot-password` reciben `recaptchaToken` (el token del widget). Con `RECAPTCHA_SECRET_KEY` configurada, sin un token válido responden `400` con `code: "RECAPTCHA_INVALID"`.
+- `register` no devuelve token: la sesión empieza con `verify-email`. El login de una cuenta sin verificar responde `403` con `code: "EMAIL_NOT_VERIFIED"`.
+- `resend-verification` y `forgot-password` responden siempre lo mismo, exista o no la cuenta.
 
-Ejemplo: entrenamiento vinculado a una sesión del plan (la rutina se toma de la sesión).
+### Ejemplos
+
+Rutina con sus ejercicios (una sola transacción; en `PUT`, `ejercicios` reemplaza la lista):
 
 ```json
-POST /api/workouts
+POST /workout-templates
+{
+  "nombre": "Piernas",
+  "tiempoEstimado": 60,
+  "ejercicios": [
+    { "exerciseId": 3, "repeticiones": 5, "peso": 100, "rirObjetivo": 2, "rpeObjetivo": 8 },
+    { "exerciseId": 7, "repeticiones": 12 }
+  ]
+}
+```
+
+Entrenamiento vinculado a una sesión del plan (la rutina se toma de la sesión):
+
+```json
+POST /workouts
 {
   "nombre": "Piernas realizado",
   "timestamp": "2026-11-10T21:30:00.000Z",
@@ -245,60 +413,70 @@ POST /api/workouts
 }
 ```
 
-| Código | Cuándo                                                                                  |
-| ------ | --------------------------------------------------------------------------------------- |
-| 400    | Datos inválidos (con `details` por campo), JSON mal formado, fecha futura               |
-| 401    | Sin token, token inválido o vencido, o credenciales incorrectas                         |
-| 403    | Sin permiso: recurso global sin rol admin, o ruta de administración                     |
-| 404    | Recurso inexistente o personal de otro usuario                                          |
-| 409    | Conflicto: email registrado, nombre o número de semana duplicado, recurso con historial |
+Historial paginado:
 
-Documentación del contrato y del modelo de datos:
+```json
+GET /workouts?page=2&limit=10
+{ "workouts": [ ... ], "pagination": { "page": 2, "limit": 10, "total": 25, "totalPages": 3 } }
+```
 
-- [Colección de Postman](docs/PowerUp.postman_collection.json) con los 54 requests, bodies de ejemplo y
-  encadenamiento de token e ids. En esta entrega no se puede ejecutar contra el prototipo (el Service
-  Worker solo responde a la aplicación web); se usará con el backend de la entrega 2.
-- [Diagrama entidad-relación](docs/der.md).
+### Códigos de respuesta
+
+| Código | Cuándo                                                                                      |
+| ------ | ------------------------------------------------------------------------------------------- |
+| 400    | Datos inválidos (con `details` por campo), JSON mal formado, fecha futura                    |
+| 401    | Sin token, token inválido o vencido, o cuenta inexistente                                    |
+| 403    | Sin permiso: recurso global sin rol admin, ruta de administración, o cuenta sin verificar (`EMAIL_NOT_VERIFIED`) |
+| 404    | Recurso inexistente o personal de otro usuario                                               |
+| 409    | Conflicto: email registrado, nombre o número de semana duplicado, recurso con historial      |
+| 429    | Demasiados intentos en las rutas de acceso (login, registro, verificación, recuperación)       |
 
 ## Despliegue
 
-Frontend estático en Vercel: `Root Directory: frontend`, `Framework Preset: Vite`,
-`Build Command: npm run build`, `Output Directory: dist`. No requiere variables de entorno.
+Todo corre en Vercel desde `main`: dos proyectos sobre el mismo repositorio y la base en Neon.
 
-- `public/mockServiceWorker.js` se publica junto con el build y el Service Worker se registra al abrir la app.
-- `frontend/vercel.json` redirige las rutas a `index.html`, así que recargar `/planes` no devuelve 404.
+### Base en Neon y API en Vercel
 
-## Próxima entrega: backend real
+1. Crear un proyecto de Vercel con `Root Directory: backend`. `backend/vercel.json` define el build (`npm run vercel-build`) y redirige todas las rutas a `api/index.ts`, que exporta la app de Express sin `app.listen`.
+2. En Storage, agregar **Neon** y conectarlo al proyecto: carga `DATABASE_URL` (*pooled*) y `DATABASE_URL_UNPOOLED` (directa).
+3. Configurar las variables:
 
-El prototipo ya está preparado para conectarse a la API definitiva sin tocar páginas ni servicios:
+   ```env
+   NODE_ENV=production
+   JWT_SECRET=<clave larga y aleatoria>
+   CORS_ORIGIN=https://<frontend>.vercel.app,https://<frontend>-*.vercel.app
+   FRONTEND_URL=https://<frontend>.vercel.app
+   ADMIN_EMAIL=<email del administrador>
+   ADMIN_PASSWORD=<contraseña segura>
+   RESEND_API_KEY=<clave de Resend>
+   EMAIL_FROM=PowerUp <no-reply@<dominio verificado en Resend>>
+   RECAPTCHA_SECRET_KEY=<clave secreta de reCAPTCHA>
+   ```
+
+En el deploy de producción, `scripts/vercel-migrate.js` aplica las migraciones y los seeders pendientes con la conexión directa. Los previews no tocan la base.
+
+> Resend solo envía a cualquier destinatario desde un **dominio verificado**. Con `onboarding@resend.dev` solo llegan correos al email del dueño de la cuenta.
+
+### Frontend en Vercel
+
+`Root Directory: frontend`, `Framework Preset: Vite`, `Build Command: npm run build`, `Output Directory: dist`.
 
 ```env
-VITE_USE_MOCK_API=false
-VITE_API_URL=https://<api>.onrender.com/api
+VITE_API_URL=https://<api>.vercel.app/api
+VITE_RECAPTCHA_SITE_KEY=<clave pública de reCAPTCHA v2>
 ```
 
-Con el mock desactivado, el Service Worker no se registra y `fetch` llega al backend. Los tests de
-`src/mocks/mockApi.test.js` documentan el contrato que la API real debe cumplir.
+`frontend/vercel.json` redirige todas las rutas a `index.html`, así que recargar `/planes` no devuelve 404.
+
+### Refrescar la demo
+
+El workflow manual **Reiniciar demo** ([`.github/workflows/reset-demo.yml`](.github/workflows/reset-demo.yml)) vuelve a correr los seeders de actividad sobre Neon con fechas actuales. Requiere el secret `DATABASE_URL_UNPOOLED` en GitHub.
 
 ## Decisiones técnicas
 
-- **MSW en lugar de datos fijos en los componentes.** Simular en la capa de red permite que el
-  frontend sea el definitivo: el mismo código hace las requests, maneja el token, los errores y los
-  estados de carga. Además, MSW ya se usaba para los tests de integración.
-- **Persistencia en `localStorage`.** Cada evaluador tiene sus propios datos, que sobreviven a
-  recargas, y se pueden restablecer desde la pantalla de acceso. Las contraseñas de la base simulada
-  se guardan en claro solo en ese navegador; en el backend real se guardan con bcrypt.
-- **Fórmulas.** Volumen = `repeticiones × peso`. 1RM estimado con Epley: `peso × (1 + repeticiones / 30)`; con una repetición, el 1RM es el peso levantado. El volumen por grupo muscular suma la serie completa a cada grupo que trabaja el ejercicio.
-- **RPE y RIR.** Opcionales. RPE es el esfuerzo percibido (1 a 10); RIR, las repeticiones que quedaban en reserva.
+- **Fórmulas.** Volumen = `repeticiones × peso`. 1RM estimado con Epley: `peso × (1 + repeticiones / 30)`; con una repetición, el 1RM es el peso levantado. El volumen por grupo muscular suma la serie completa a cada grupo que trabaja el ejercicio. Son indicadores de tendencia, no una evaluación profesional.
+- **RPE y RIR.** Opcionales. RPE es el esfuerzo percibido (1 a 10); RIR, las repeticiones que quedaban en reserva (aproximadamente, RPE 10 = RIR 0 y RPE 8 = RIR 2).
 - **Zona horaria.** Las fechas se guardan en UTC. El frontend pide la actividad diaria con su zona horaria, y así una sesión a las 22:00 en Argentina queda en el día correcto.
-
-## Organización del trabajo
-
-- **Tablero Kanban en Trello** con una tarjeta por tarea (`PU-01` a `PU-23`), organizadas en cuatro
-  sprints. Cada tarjeta indica responsable, revisor, dependencias y la rama que le corresponde.
-- **Ramas:** `main` es la versión desplegada en Vercel y `dev` integra el trabajo en curso. Cada
-  tarjeta se desarrolla en su propia rama (`feature/`, `test/`, `ci/`, `docs/`, `chore/` + `PU-XX`)
-  y entra a `dev` por pull request, revisado por otro integrante y con la integración continua en
-  verde. `dev` pasa a `main` por pull request para cada despliegue.
-- **Commits** con el formato de Conventional Commits (`feat`, `fix`, `test`, `docs`, `ci`, `chore`).
-- **Versión de la entrega:** tag `v1.0.0-entrega-1` sobre `main`, con su release en GitHub.
+- **Transacciones.** Un entrenamiento con sus series, o una rutina con sus ejercicios, se guardan juntos o no se guardan.
+- **Seguridad.** Contraseñas con bcrypt, `helmet`, reCAPTCHA y rate limit en las rutas de acceso, `JWT_SECRET` obligatorio en producción, validación de entradas en todas las rutas y errores sin detalles internos.
+- **Códigos y links por correo.** Se guardan solo como hash SHA-256 en `user_tokens`, con vencimiento y uso único; pedir uno nuevo invalida el anterior. Las respuestas de reenvío y recuperación no revelan si un email está registrado.

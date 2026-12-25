@@ -1,11 +1,22 @@
 import { useState } from "react";
-import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { useAuth } from "../../context/useAuth";
 import { canModifyResource } from "../../utils/permissions";
 import OwnershipBadge from "../Common/OwnershipBadge";
+import Pagination from "../Common/Pagination";
+import SortSelect from "../Common/SortSelect";
 
-/** Alta, renombrado y baja de grupos musculares (personales, o globales si es admin). */
-function MuscleGroupManager({ groups, onCreate, onRename, onDelete }) {
+const SORT_OPTIONS = [
+  { value: "nombre:asc", label: "Nombre (A-Z)" },
+  { value: "nombre:desc", label: "Nombre (Z-A)" },
+  { value: "createdAt:desc", label: "Más recientes" },
+];
+
+/**
+ * Alta, renombrado y baja de grupos musculares (personales, o globales si es admin).
+ * El listado busca, ordena y pagina en el backend (list: estado de useListQuery).
+ */
+function MuscleGroupManager({ groups, pagination, list, onCreate, onRename, onDelete }) {
   const { user, isAdmin } = useAuth();
   const [nombre, setNombre] = useState("");
   const [global, setGlobal] = useState(false);
@@ -39,7 +50,20 @@ function MuscleGroupManager({ groups, onCreate, onRename, onDelete }) {
           <p className="eyebrow">Catálogo</p>
           <h2 id="muscle-groups-title">Grupos musculares</h2>
         </div>
-        <span className="muted">{groups.length} grupos</span>
+        <span className="muted">{pagination.total} grupos</span>
+      </div>
+
+      <div className="list-toolbar compact-toolbar">
+        <label className="search-field">
+          <Search size={17} />
+          <input
+            value={list.search}
+            onChange={(event) => list.setSearch(event.target.value)}
+            placeholder="Buscar grupo"
+            aria-label="Buscar grupo muscular"
+          />
+        </label>
+        <SortSelect options={SORT_OPTIONS} value={list.sortValue} onChange={list.setSort} />
       </div>
 
       <form className="inline-form" onSubmit={submitNew} aria-label="Nuevo grupo muscular">
@@ -132,6 +156,12 @@ function MuscleGroupManager({ groups, onCreate, onRename, onDelete }) {
           );
         })}
       </ul>
+      <Pagination
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        total={pagination.total}
+        onPageChange={list.setPage}
+      />
     </section>
   );
 }

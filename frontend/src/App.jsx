@@ -14,6 +14,9 @@ import Historial from "./pages/Historial";
 import NoEncontrado from "./pages/NoEncontrado";
 import Planes from "./pages/Planes";
 import Rutinas from "./pages/Rutinas";
+import Verificar from "./pages/Verificar";
+import Recuperar from "./pages/Recuperar";
+import Restablecer from "./pages/Restablecer";
 
 // Progreso incluye Chart.js: se carga solo cuando se visita.
 const Progreso = lazy(() => import("./pages/Progreso"));
@@ -22,6 +25,9 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/acceso" element={<Acceso />} />
+      <Route path="/verificar" element={<Verificar />} />
+      <Route path="/recuperar" element={<Recuperar />} />
+      <Route path="/restablecer" element={<Restablecer />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/cuenta" element={<Cuenta />} />
         <Route path="/" element={<Dashboard />} />

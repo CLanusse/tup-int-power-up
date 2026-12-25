@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { admin, ejercicios, grupos } from "../handlers";
@@ -10,14 +10,12 @@ function listaEjercicios() {
 }
 
 describe("catálogo de ejercicios", () => {
-  it("lista los ejercicios y filtra por búsqueda", async () => {
-    const { user } = renderizarApp("/ejercicios");
+  // La búsqueda y los filtros se prueban en busqueda-exportacion.test.jsx: los resuelve el backend.
+  it("lista los ejercicios del catálogo", async () => {
+    renderizarApp("/ejercicios");
 
-    expect(await screen.findByText("3 de 3 ejercicios")).toBeInTheDocument();
-    await user.type(screen.getByPlaceholderText("Buscar ejercicio"), "sentad");
-
-    expect(within(listaEjercicios()).getAllByRole("listitem")).toHaveLength(1);
-    expect(screen.getByText("1 de 3 ejercicios")).toBeInTheDocument();
+    expect(await screen.findByText("3 ejercicios")).toBeInTheDocument();
+    expect(within(listaEjercicios()).getAllByRole("listitem")).toHaveLength(3);
   });
 
   it("un usuario solo puede editar sus ejercicios, no los globales", async () => {
@@ -121,16 +119,26 @@ describe("catálogo de ejercicios", () => {
 describe("grupos musculares", () => {
   it("crea, renombra y elimina un grupo personal", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
+    // Backend con estado: después de cada cambio la vista vuelve a pedir el listado.
+    let lista = [...grupos];
     server.use(
+      http.get("*/api/muscle-groups", () => HttpResponse.json({ muscleGroups: lista })),
       http.post("*/api/muscle-groups", async ({ request }) => {
         const { nombre } = await request.json();
-        return HttpResponse.json({ muscleGroup: { id: 7, nombre, userId: 2 } }, { status: 201 });
+        const creado = { id: 7, nombre, userId: 2 };
+        lista = [...lista, creado];
+        return HttpResponse.json({ muscleGroup: creado }, { status: 201 });
       }),
       http.put("*/api/muscle-groups/:id", async ({ request, params }) => {
         const { nombre } = await request.json();
-        return HttpResponse.json({ muscleGroup: { id: Number(params.id), nombre, userId: 2 } });
+        const editado = { id: Number(params.id), nombre, userId: 2 };
+        lista = lista.map((grupo) => (grupo.id === editado.id ? editado : grupo));
+        return HttpResponse.json({ muscleGroup: editado });
       }),
-      http.delete("*/api/muscle-groups/:id", () => HttpResponse.json({ message: "ok" })),
+      http.delete("*/api/muscle-groups/:id", ({ params }) => {
+        lista = lista.filter((grupo) => grupo.id !== Number(params.id));
+        return HttpResponse.json({ message: "ok" });
+      }),
     );
     const { user } = renderizarApp("/ejercicios");
 
@@ -147,6 +155,9 @@ describe("grupos musculares", () => {
 
     await user.click(screen.getByRole("button", { name: "Eliminar grupo Cuello" }));
     expect(await screen.findByText("Se eliminó el grupo Cuello.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Eliminar grupo Cuello" })).toBeNull(),
+    );
   });
 
   it("los grupos globales no se pueden editar siendo usuario", async () => {

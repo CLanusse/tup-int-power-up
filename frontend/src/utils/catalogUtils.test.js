@@ -1,34 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { ejercicios } from "../test/handlers";
 import { createEmptyExerciseLine } from "./exerciseLineUtils";
-import {
-  exerciseFormToPayload,
-  exerciseToForm,
-  filterExercises,
-  selectableExercises,
-} from "./exerciseUtils";
+import { exerciseFormToPayload, exerciseToForm, selectableExercises } from "./exerciseUtils";
 import { canModifyResource, isAdmin, ownershipLabel } from "./permissions";
 import { routineFormToPayload, routineToForm } from "./routineUtils";
 
 const ana = { id: 2, rol: "usuario" };
 const admin = { id: 1, rol: "admin" };
 
-describe("búsqueda de ejercicios", () => {
-  it("ignora mayúsculas y acentos", () => {
-    expect(filterExercises(ejercicios, "BASICO", "").map((exercise) => exercise.nombre)).toEqual([
-      "Sentadilla",
-    ]);
-  });
-
-  it("combina dificultad y grupo muscular", () => {
-    expect(
-      filterExercises(ejercicios, "", "intermedio", "1").map((exercise) => exercise.nombre),
-    ).toEqual(["Press de banca"]);
-    expect(
-      filterExercises(ejercicios, "", "principiante").map((exercise) => exercise.nombre),
-    ).toEqual(["Curl martillo de Ana"]);
-  });
-
+describe("ejercicios para recursos globales", () => {
   it("para recursos globales solo ofrece ejercicios globales", () => {
     expect(selectableExercises(ejercicios, true)).toHaveLength(2);
     expect(selectableExercises(ejercicios, false)).toHaveLength(3);

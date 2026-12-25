@@ -1,0 +1,38 @@
+name: Reiniciar demo
+
+# Manual: Actions -> "Reiniciar demo" -> Run workflow.
+# Vuelve a correr los seeders de actividad sobre la base de producción (Neon) para que
+# la demo tenga fechas actuales. Conviene correrlo antes de una presentación.
+# Requiere el secret DATABASE_URL_UNPOOLED (conexión directa de Neon).
+on:
+  workflow_dispatch:
+
+jobs:
+  reset-demo:
+    name: Refrescar la actividad de la demo
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      NODE_ENV: production
+      DATABASE_URL: ${{ secrets.DATABASE_URL_UNPOOLED }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      # Orden inverso para deshacer y orden de creación para volver a cargar.
+      - name: Deshacer la actividad de demostración
+        run: |
+          npx sequelize-cli db:seed:undo --seed 20261202020000-seed-demo-history.js
+          npx sequelize-cli db:seed:undo --seed 20261202010000-seed-demo-personal-catalog.js
+          npx sequelize-cli db:seed:undo --seed 20260726000000-seed-demo-user-activity.js
+      - name: Volver a cargarla con fechas actuales
+        run: |
+          npx sequelize-cli db:seed --seed 20260726000000-seed-demo-user-activity.js
+          npx sequelize-cli db:seed --seed 20261202010000-seed-demo-personal-catalog.js
+          npx sequelize-cli db:seed --seed 20261202020000-seed-demo-history.js

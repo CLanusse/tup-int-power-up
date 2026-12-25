@@ -1,4 +1,6 @@
 import { Plus, X } from "lucide-react";
+import ExportMenu from "../components/Common/ExportMenu";
+import Pagination from "../components/Common/Pagination";
 import ExerciseFilters from "../components/Exercises/ExerciseFilters";
 import ExerciseForm from "../components/Exercises/ExerciseForm";
 import ExerciseList from "../components/Exercises/ExerciseList";
@@ -10,6 +12,19 @@ import Layout from "../components/Layout/Layout";
 import PageHeader from "../components/PageHeader/PageHeader";
 import { useAuth } from "../context/useAuth";
 import { useExercises } from "../hooks/useExercises";
+import { getExercises } from "../services/exerciseService";
+import { describeFilters } from "../utils/exportUtils";
+
+const EXPORT_COLUMNS = [
+  { header: "Nombre", value: (exercise) => exercise.nombre },
+  {
+    header: "Grupos musculares",
+    value: (exercise) => (exercise.muscleGroups || []).map((group) => group.nombre).join(", "),
+  },
+  { header: "Dificultad", value: (exercise) => exercise.dificultad || "" },
+  { header: "Tipo", value: (exercise) => (exercise.userId === null ? "Global" : "Personal") },
+  { header: "Descripción", value: (exercise) => exercise.descripcion || "" },
+];
 import "../styles/app.css";
 
 function Ejercicios() {
@@ -55,6 +70,8 @@ function Ejercicios() {
             difficulty={catalog.difficulty}
             groupId={catalog.groupId}
             groups={catalog.groups}
+            sortValue={catalog.sortValue}
+            onSortChange={catalog.setSort}
             onSearchChange={catalog.setSearch}
             onDifficultyChange={catalog.setDifficulty}
             onGroupChange={catalog.setGroupId}
@@ -63,9 +80,23 @@ function Ejercicios() {
             <LoadingState message="Cargando ejercicios..." />
           ) : (
             <>
-              <p className="muted result-count">
-                {catalog.exercises.length} de {catalog.totalExercises} ejercicios
-              </p>
+              <div className="list-toolbar result-toolbar">
+                <p className="muted result-count">{catalog.totalExercises} ejercicios</p>
+                <ExportMenu
+                  table="ejercicios"
+                  title="Ejercicios"
+                  columns={EXPORT_COLUMNS}
+                  filtersLabel={describeFilters([
+                    ["Búsqueda", catalog.filters.q],
+                    ["Dificultad", catalog.difficulty],
+                    [
+                      "Grupo",
+                      catalog.groups.find((group) => String(group.id) === catalog.groupId)?.nombre,
+                    ],
+                  ])}
+                  fetchRows={(scope) => getExercises(scope === "all" ? {} : catalog.filters)}
+                />
+              </div>
               <ExerciseList
                 exercises={catalog.exercises}
                 user={user}
@@ -74,11 +105,19 @@ function Ejercicios() {
                 onEdit={catalog.openEdit}
                 onDelete={catalog.removeExercise}
               />
+              <Pagination
+                page={catalog.pagination.page}
+                totalPages={catalog.pagination.totalPages}
+                total={catalog.pagination.total}
+                onPageChange={catalog.setPage}
+              />
             </>
           )}
         </section>
         <MuscleGroupManager
-          groups={catalog.groups}
+          groups={catalog.groupPage.items}
+          pagination={catalog.groupPage.pagination}
+          list={catalog.groupList}
           onCreate={catalog.addGroup}
           onRename={catalog.renameGroup}
           onDelete={catalog.removeGroup}

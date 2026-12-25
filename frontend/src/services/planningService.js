@@ -1,8 +1,14 @@
-import { apiRequest } from "./api";
+import { apiRequest, toQueryString } from "./api";
 
-export async function getTrainingPrograms() {
-  const data = await apiRequest("/training-programs");
+/** params: { q, estado } — la búsqueda y el filtro se resuelven en el backend. */
+export async function getTrainingPrograms(params = {}) {
+  const data = await apiRequest(`/training-programs${toQueryString(params)}`);
   return data.trainingPrograms;
+}
+
+/** Una página del listado: { trainingPrograms, pagination }. */
+export function getTrainingProgramPage(params = {}) {
+  return apiRequest(`/training-programs${toQueryString(params)}`);
 }
 
 export async function getTrainingProgram(id) {
