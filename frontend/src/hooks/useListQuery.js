@@ -8,20 +8,24 @@ export const LIST_PAGE_SIZE = 10;
  * backend como parámetros: ?q=&sort=&order=&page=&limit=.
  *
  * defaultSort: "campo:dirección", por ejemplo "nombre:asc".
- * Cambiar la búsqueda o el orden vuelve a la página 1.
+ * Cambiar la búsqueda (cuando termina el debounce) o el orden vuelve a la página 1.
  */
 export function useListQuery(defaultSort, pageSize = LIST_PAGE_SIZE) {
-  const [search, setSearchValue] = useState("");
+  const [search, setSearch] = useState("");
   const [sortValue, setSortValue] = useState(defaultSort);
   const [page, setPage] = useState(1);
   const debouncedSearch = useDebounce(search);
   const q = debouncedSearch.trim();
   const [sort, order] = sortValue.split(":");
 
-  const setSearch = useCallback((value) => {
-    setSearchValue(value);
+  // La página vuelve a 1 cuando cambia el texto ya retrasado, no al tipear: así, desde la
+  // página 2, buscar dispara una sola consulta (página 1 con el texto nuevo) y no una
+  // antes con el texto viejo. Se ajusta en el mismo render, antes de pedir nada.
+  const [pageQuery, setPageQuery] = useState(q);
+  if (pageQuery !== q) {
+    setPageQuery(q);
     setPage(1);
-  }, []);
+  }
 
   const setSort = useCallback((value) => {
     setSortValue(value);
