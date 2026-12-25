@@ -37,8 +37,11 @@ test("solo el admin accede a la gestión de usuarios", async ({ page }) => {
   await logout(page);
   await login(page, ADMIN);
   await page.getByRole("link", { name: "Usuarios" }).click();
+  // El listado está paginado: se busca cada cuenta para encontrarla.
+  await page.getByLabel("Buscar usuario").fill("demo@powerup");
   const fila = page.getByRole("row", { name: /demo@powerup\.com/ });
   await expect(fila).toContainText("Usuario");
+  await page.getByLabel("Buscar usuario").fill("admin@powerup");
   await expect(page.getByRole("row", { name: /\(vos\)/ }).getByRole("button")).toHaveCount(0);
 });
 
@@ -50,8 +53,9 @@ test("la cuenta demo muestra su historial, plan y métricas", async ({ page }) =
   );
 
   await page.getByRole("link", { name: "Historial" }).click();
-  // Entre 9 y 12 sesiones según el día: la semana 3 siempre está en la primera página.
-  await expect(page.getByRole("link", { name: /^Demo - Semana 3 - Full body/ })).toBeVisible();
+  await expect(page.getByText(/^3\d sesiones$/)).toBeVisible();
+  await page.getByLabel("Buscar entrenamiento").fill("semana 1 - full");
+  await expect(page.getByRole("link", { name: /^Demo - Semana 1 - Full body/ })).toBeVisible();
 
   await page.getByRole("link", { name: "Planes" }).click();
   await expect(page.getByText(/% cumplido/)).toBeVisible();
