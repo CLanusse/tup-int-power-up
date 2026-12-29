@@ -19,14 +19,19 @@ textarea {
 
 .auth-page {
   min-height: 100vh;
+  min-height: 100svh;
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(360px, 520px);
+  grid-template-columns: minmax(0, 1fr) min(50%, 520px);
   align-items: center;
-  gap: 72px;
-  padding: 64px clamp(24px, 7vw, 120px);
+  align-content: center;
+  gap: min(5vw, 72px);
+  padding: min(6vh, 64px) min(5vw, 120px);
   background: radial-gradient(circle at 18% 20%, #351014 0, #0b0909 35%, #050505 70%);
 }
 
+.auth-brand {
+  container-type: inline-size;
+}
 .auth-brand span {
   color: #ef233c;
   font-weight: 800;
@@ -34,17 +39,20 @@ textarea {
 .auth-brand h1 {
   max-width: 680px;
   margin: 18px 0;
-  font-size: clamp(42px, 6vw, 78px);
+  font-size: clamp(30px, 11cqi, 78px);
   line-height: 0.98;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .auth-brand p {
   max-width: 540px;
   color: #aaa;
-  font-size: 19px;
+  font-size: clamp(16px, 4cqi, 19px);
   line-height: 1.6;
 }
 .auth-panel .modal {
   width: 100%;
+  overflow-wrap: anywhere;
 }
 .form-error {
   color: #ff8291;
@@ -55,14 +63,30 @@ textarea {
   opacity: 0.65;
 }
 
-@media (max-width: 800px) {
+@media (max-width: 767px) {
   .auth-page {
-    grid-template-columns: 1fr;
-    gap: 36px;
-    padding: 36px 20px;
+    grid-template-columns: minmax(0, 520px);
+    justify-content: center;
+    gap: 24px;
+    padding: 24px 16px;
   }
   .auth-brand h1 {
-    font-size: 44px;
+    font-size: min(11cqi, 44px);
+    margin: 12px 0;
+  }
+  /* 304 px del widget y 4 px para los bordes y la separación interior. */
+  .auth-page:has(.recaptcha) {
+    padding-inline: clamp(0px, (100% - 308px) / 2, 16px);
+  }
+}
+@media (max-height: 600px) {
+  .auth-page {
+    padding-block: 16px;
+    row-gap: 16px;
+  }
+  .auth-brand h1 {
+    font-size: min(11cqi, 36px);
+    margin: 8px 0;
   }
 }
 
@@ -105,7 +129,12 @@ a {
   }
 }
 
-.auth-link {
+.auth-link,
+.auth-actions button.link-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
   align-self: center;
   color: #bbb;
   font-size: 14px;
@@ -133,9 +162,7 @@ a {
 .auth-actions button.link-button {
   background: none;
   border: none;
-  color: #bbb;
   cursor: pointer;
-  font-size: 14px;
 }
 .auth-actions button.link-button:disabled {
   cursor: default;
@@ -144,6 +171,7 @@ a {
 .recaptcha {
   display: flex;
   justify-content: center;
+  align-self: center;
   min-height: 78px;
 }
 .code-input {
