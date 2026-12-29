@@ -66,10 +66,14 @@ function MuscleGroupManager({ groups, pagination, list, onCreate, onRename, onDe
         <SortSelect options={SORT_OPTIONS} value={list.sortValue} onChange={list.setSort} />
       </div>
 
-      <form className="inline-form" onSubmit={submitNew} aria-label="Nuevo grupo muscular">
+      <form
+        className="inline-form group-create"
+        onSubmit={submitNew}
+        aria-label="Nuevo grupo muscular"
+      >
         <input
           aria-label="Nombre del nuevo grupo muscular"
-          placeholder="Nuevo grupo, por ejemplo Antebrazos"
+          placeholder="Nuevo grupo (ej. Pecho)"
           value={nombre}
           onChange={(event) => setNombre(event.target.value)}
           minLength={2}
