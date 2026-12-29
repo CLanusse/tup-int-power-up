@@ -215,23 +215,67 @@ textarea:focus {
   margin-bottom: 24px;
 }
 .set-table {
+  container-type: inline-size;
   margin: 24px 0;
 }
 .set-row {
+  --actions-width: 44px;
   display: grid;
-  grid-template-columns: minmax(220px, 2fr) 1fr 1fr 44px;
+  grid-template-columns: 2fr 1fr 1fr var(--actions-width);
   gap: 10px;
   align-items: center;
   padding: 8px 0;
   border-bottom: 1px solid #222;
 }
 .set-row.with-intensity {
-  grid-template-columns: minmax(200px, 2fr) repeat(4, minmax(80px, 1fr)) 44px;
+  grid-template-columns: 2fr repeat(4, minmax(0, 1fr)) var(--actions-width);
+}
+.set-row.reorderable {
+  --actions-width: 128px;
+}
+.set-row label {
+  min-width: 0;
+  font: inherit;
+}
+.set-row label span {
+  display: none;
+}
+.line-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
 }
 .set-header {
   color: #777;
   font-size: 12px;
   text-transform: uppercase;
+}
+@container (width < 830px) {
+  .set-header {
+    display: none;
+  }
+  .set-row:not(.set-header) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-block: 16px;
+  }
+  .set-row label:first-child,
+  .line-actions {
+    grid-column: 1 / -1;
+  }
+  .set-row label span {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .line-actions .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+}
+@container (520px <= width < 830px) {
+  .set-row.with-intensity:not(.set-header) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 .form-actions {
   margin-top: 20px;
@@ -627,22 +671,6 @@ textarea:focus {
   .form-grid.two-columns {
     grid-template-columns: 1fr;
   }
-  .set-header {
-    display: none;
-  }
-  .set-row {
-    grid-template-columns: 1fr 1fr 40px;
-  }
-  .set-row.with-intensity {
-    grid-template-columns: 1fr 1fr 40px;
-  }
-  .set-row select {
-    grid-column: 1 / -1;
-  }
-  .set-row.with-intensity .icon-button {
-    grid-column: 3;
-    grid-row: 2 / span 2;
-  }
   .workout-entry {
     grid-template-columns: 1fr 40px;
   }
@@ -735,18 +763,6 @@ a.icon-button,
   font-size: 13px;
 }
 
-/* Tabla de líneas: columna de acciones (subir/bajar/quitar) */
-.line-actions {
-  display: flex;
-  gap: 6px;
-  justify-content: flex-end;
-}
-.set-row.reorderable {
-  grid-template-columns: minmax(200px, 2fr) 1fr 1fr 128px;
-}
-.set-row.with-intensity.reorderable {
-  grid-template-columns: minmax(180px, 2fr) repeat(4, minmax(80px, 1fr)) 128px;
-}
 .form-subtitle {
   margin-top: 6px;
 }
@@ -996,13 +1012,6 @@ a.completed-label {
   }
 }
 @media (max-width: 700px) {
-  .set-row.reorderable,
-  .set-row.with-intensity.reorderable {
-    grid-template-columns: 1fr 1fr;
-  }
-  .line-actions {
-    grid-column: 1 / -1;
-  }
   .workout-list .workout-entry {
     grid-template-columns: 1fr auto;
   }
