@@ -108,81 +108,83 @@ function AdminUsuarios() {
       ) : (
         <section className="content-section">
           <p className="muted result-count">{admin.pagination.total} cuentas</p>
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th scope="col">Nombre</th>
-                <th scope="col">Correo</th>
-                <th scope="col">Rol</th>
-                <th scope="col">Verificada</th>
-                <th scope="col">Entrenamientos</th>
-                <th scope="col">Alta</th>
-                <th scope="col">
-                  <span className="sr-only">Acciones</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {admin.users.map((item) => {
-                const isSelf = item.id === currentUser?.id;
-                const isAdminRow = item.rol === "admin";
+          <div className="table-scroll" role="region" aria-label="Tabla de usuarios" tabIndex={0}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Nombre</th>
+                  <th scope="col">Correo</th>
+                  <th scope="col">Rol</th>
+                  <th scope="col">Verificada</th>
+                  <th scope="col">Entrenamientos</th>
+                  <th scope="col">Alta</th>
+                  <th scope="col">
+                    <span className="sr-only">Acciones</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {admin.users.map((item) => {
+                  const isSelf = item.id === currentUser?.id;
+                  const isAdminRow = item.rol === "admin";
 
-                return (
-                  <tr key={item.id}>
-                    <td>
-                      {item.nombre} {isSelf && <span className="muted">(vos)</span>}
-                    </td>
-                    <td>{item.email}</td>
-                    <td>
-                      <span className={`ownership-badge ${isAdminRow ? "is-global" : ""}`}>
-                        {ROLES[item.rol]}
-                      </span>
-                    </td>
-                    <td>{item.verificado ? "Sí" : "No"}</td>
-                    <td>{item.workoutCount}</td>
-                    <td>{formatDate(item.createdAt)}</td>
-                    <td className="row-actions">
-                      {!isSelf && (
-                        <>
-                          {isAdminRow ? (
+                  return (
+                    <tr key={item.id}>
+                      <td>
+                        {item.nombre} {isSelf && <span className="muted">(vos)</span>}
+                      </td>
+                      <td>{item.email}</td>
+                      <td>
+                        <span className={`ownership-badge ${isAdminRow ? "is-global" : ""}`}>
+                          {ROLES[item.rol]}
+                        </span>
+                      </td>
+                      <td>{item.verificado ? "Sí" : "No"}</td>
+                      <td>{item.workoutCount}</td>
+                      <td>{formatDate(item.createdAt)}</td>
+                      <td>
+                        {!isSelf && (
+                          <div className="row-actions">
+                            {isAdminRow ? (
+                              <button
+                                className="ghost-button compact-button"
+                                onClick={() => admin.changeRole(item, "usuario")}
+                                aria-label={`Quitar admin a ${item.nombre}`}
+                              >
+                                <ShieldOff size={15} /> Quitar admin
+                              </button>
+                            ) : (
+                              <button
+                                className="secondary-button compact-button"
+                                onClick={() => admin.changeRole(item, "admin")}
+                                aria-label={`Hacer admin a ${item.nombre}`}
+                              >
+                                <ShieldCheck size={15} /> Hacer admin
+                              </button>
+                            )}
                             <button
-                              className="ghost-button compact-button"
-                              onClick={() => admin.changeRole(item, "usuario")}
-                              aria-label={`Quitar admin a ${item.nombre}`}
+                              className="icon-button"
+                              onClick={() => admin.openEdit(item)}
+                              aria-label={`Editar ${item.nombre}`}
                             >
-                              <ShieldOff size={15} /> Quitar admin
+                              <Pencil size={15} />
                             </button>
-                          ) : (
                             <button
-                              className="secondary-button compact-button"
-                              onClick={() => admin.changeRole(item, "admin")}
-                              aria-label={`Hacer admin a ${item.nombre}`}
+                              className="icon-button"
+                              onClick={() => admin.removeUser(item)}
+                              aria-label={`Eliminar ${item.nombre}`}
                             >
-                              <ShieldCheck size={15} /> Hacer admin
+                              <Trash2 size={15} />
                             </button>
-                          )}
-                          <button
-                            className="icon-button"
-                            onClick={() => admin.openEdit(item)}
-                            aria-label={`Editar ${item.nombre}`}
-                          >
-                            <Pencil size={15} />
-                          </button>
-                          <button
-                            className="icon-button"
-                            onClick={() => admin.removeUser(item)}
-                            aria-label={`Eliminar ${item.nombre}`}
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
           {admin.users.length === 0 && (
             <div className="empty-state">
               <p>No hay cuentas que coincidan con la búsqueda.</p>
