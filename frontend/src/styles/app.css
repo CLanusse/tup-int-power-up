@@ -1166,6 +1166,9 @@ a.completed-label {
   margin-left: auto;
   min-width: 0;
 }
+.export-menu > .form-error {
+  overflow-wrap: anywhere;
+}
 .export-options {
   position: absolute;
   top: 100%;
