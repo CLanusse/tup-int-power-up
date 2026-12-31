@@ -51,65 +51,80 @@ function ExerciseLineTable({
 
         {lines.map((line, index) => (
           <div className={rowClassName} key={line.key ?? index}>
-            <select
-              aria-label={`Ejercicio ${index + 1}`}
-              value={line.exerciseId}
-              onChange={(event) => updateLine(index, "exerciseId", event.target.value)}
-              required
-            >
-              <option value="">Seleccionar ejercicio</option>
-              {exercises.map((exercise) => (
-                <option key={exercise.id} value={exercise.id}>
-                  {exercise.nombre}
-                </option>
-              ))}
-            </select>
+            <label>
+              <span>Ejercicio</span>
+              <select
+                aria-label={`Ejercicio ${index + 1}`}
+                value={line.exerciseId}
+                onChange={(event) => updateLine(index, "exerciseId", event.target.value)}
+                required
+              >
+                <option value="">Seleccionar ejercicio</option>
+                {exercises.map((exercise) => (
+                  <option key={exercise.id} value={exercise.id}>
+                    {exercise.nombre}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-            <input
-              aria-label={`Repeticiones ${index + 1}`}
-              type="number"
-              min="1"
-              value={line.repeticiones}
-              onChange={(event) => updateLine(index, "repeticiones", event.target.value)}
-              required
-            />
-
-            <input
-              aria-label={`Peso ${index + 1}`}
-              type="number"
-              min="0"
-              step="0.5"
-              value={line.peso}
-              onChange={(event) => updateLine(index, "peso", event.target.value)}
-              required={weightRequired}
-              placeholder={weightRequired ? undefined : "Opcional"}
-            />
-
-            {showIntensity && (
+            <label>
+              <span>Repeticiones</span>
               <input
-                aria-label={`${intensityLabels.rir} ${index + 1}`}
-                title="Repeticiones que todavía podías realizar (0 a 10)"
+                aria-label={`Repeticiones ${index + 1}`}
+                type="number"
+                min="1"
+                value={line.repeticiones}
+                onChange={(event) => updateLine(index, "repeticiones", event.target.value)}
+                required
+              />
+            </label>
+
+            <label>
+              <span>{weightLabel}</span>
+              <input
+                aria-label={`Peso ${index + 1}`}
                 type="number"
                 min="0"
-                max="10"
-                value={line.rir}
-                onChange={(event) => updateLine(index, "rir", event.target.value)}
-                placeholder="Opcional"
+                step="0.5"
+                value={line.peso}
+                onChange={(event) => updateLine(index, "peso", event.target.value)}
+                required={weightRequired}
+                placeholder={weightRequired ? undefined : "Opcional"}
               />
+            </label>
+
+            {showIntensity && (
+              <label>
+                <span>{intensityLabels.rir}</span>
+                <input
+                  aria-label={`${intensityLabels.rir} ${index + 1}`}
+                  title="Repeticiones que todavía podías realizar (0 a 10)"
+                  type="number"
+                  min="0"
+                  max="10"
+                  value={line.rir}
+                  onChange={(event) => updateLine(index, "rir", event.target.value)}
+                  placeholder="Opcional"
+                />
+              </label>
             )}
 
             {showIntensity && (
-              <input
-                aria-label={`${intensityLabels.rpe} ${index + 1}`}
-                title="Esfuerzo percibido de 1 a 10"
-                type="number"
-                min="1"
-                max="10"
-                step="0.5"
-                value={line.rpe}
-                onChange={(event) => updateLine(index, "rpe", event.target.value)}
-                placeholder="Opcional"
-              />
+              <label>
+                <span>{intensityLabels.rpe}</span>
+                <input
+                  aria-label={`${intensityLabels.rpe} ${index + 1}`}
+                  title="Esfuerzo percibido de 1 a 10"
+                  type="number"
+                  min="1"
+                  max="10"
+                  step="0.5"
+                  value={line.rpe}
+                  onChange={(event) => updateLine(index, "rpe", event.target.value)}
+                  placeholder="Opcional"
+                />
+              </label>
             )}
 
             <div className="line-actions">

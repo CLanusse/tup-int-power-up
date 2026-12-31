@@ -16,7 +16,7 @@
   border: 1px solid #2f2f2f;
   border-radius: 14px;
 
-  padding: 35px;
+  padding: clamp(16px, 3vw, 35px);
 
   position: relative;
 
@@ -30,7 +30,7 @@
 .modal h2 {
   text-align: center;
   color: white;
-  font-size: 32px;
+  font-size: clamp(24px, 3.4vw, 32px);
   letter-spacing: 1px;
 }
 
@@ -59,7 +59,7 @@
 .tabs button {
   flex: 1;
 
-  height: 42px;
+  min-height: 44px;
 
   border: none;
 
@@ -138,6 +138,7 @@
 }
 
 .modal input {
+  min-width: 0;
   height: 48px;
   padding: 0 15px;
 
@@ -147,7 +148,7 @@
   background: #242424;
   color: white;
 
-  font-size: 15px;
+  font-size: 16px;
 
   transition: 0.25s;
 }
@@ -183,4 +184,19 @@
 
 .login-btn:hover {
   background: #f00000;
+}
+
+@media (max-width: 767px), (max-height: 600px) {
+  .modal {
+    gap: 14px;
+    padding-block: 16px;
+  }
+  .modal form {
+    gap: 12px;
+  }
+  .modal form,
+  .tabs,
+  .login-btn {
+    margin-top: 0;
+  }
 }
